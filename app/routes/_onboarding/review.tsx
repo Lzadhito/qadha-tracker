@@ -1,184 +1,139 @@
-import { useState } from "react"
-import { useNavigate } from "react-router"
-import { useTranslation } from "react-i18next"
-import { Button } from "~/components/ui/button"
-import { Card } from "~/components/ui/card"
-import { getSupabase } from "~/lib/supabase"
+import { createSignal, For, Show } from "solid-js"
+import { useNavigate } from "@solidjs/router"
+import { Step, Total } from "~/components/onboarding/Step"
+import { fastingBaselineForPhase, prayerBaselineForPhase } from "~/lib/calculations"
+import { locale, t } from "~/lib/i18n"
 import { saveLocalProfile } from "~/lib/local-profile"
-import { prayerBaselineForPhase, fastingBaselineForPhase } from "~/lib/calculations"
-import type { PrayerPhaseData, FastingPhaseData } from "~/components/onboarding/PhaseEditor"
+import { clearAnswers, getAnswers, type OnboardingAnswers } from "~/lib/onboarding"
+import { PRAYERS } from "~/lib/queries/use-remaining"
+import { getSupabase } from "~/lib/supabase"
 
-const PRAYERS = ["subuh", "zuhur", "asar", "maghrib", "isya"] as const
+const profileOf = (answers: OnboardingAnswers) => ({
+  gender: answers.gender ?? ("male" as const),
+  avgPeriodDays: answers.avgPeriodDays,
+  avgPeriodInRamadan: answers.avgPeriodInRamadan,
+})
 
-function getOnboardingData() {
-  return JSON.parse(sessionStorage.getItem("onboarding") || "{}")
+// Starting counts, one ledger row per prayer and phase (or per prayer for direct counts).
+function prayerBaselines(answers: OnboardingAnswers) {
+  const direct = answers.prayerDirectCounts
+  const rows = direct
+    ? PRAYERS.map((prayer) => ({ prayer, amount: direct[prayer] ?? 0 }))
+    : (answers.prayerPhases ?? []).flatMap((phase) => {
+        const amount = prayerBaselineForPhase(phase, profileOf(answers))
+        return PRAYERS.map((prayer) => ({ prayer, amount }))
+      })
+  return rows.filter((row) => row.amount > 0)
+}
+
+function fastingBaselines(answers: OnboardingAnswers) {
+  return (answers.fastingPhases ?? [])
+    .map((phase) => ({ amount: fastingBaselineForPhase(phase, profileOf(answers)) }))
+    .filter((row) => row.amount > 0)
+}
+
+const sum = (rows: { amount: number }[]) => rows.reduce((total, row) => total + row.amount, 0)
+
+// Returns false when there is no session to save to.
+async function submit(answers: OnboardingAnswers): Promise<boolean> {
+  const supabase = await getSupabase()
+  const { data } = await supabase.auth.getSession()
+  if (!data.session) return false
+  const user_id = data.session.user.id
+
+  // Personal and phase data stays on the device: only the totals below are sent.
+  saveLocalProfile({
+    gender: answers.gender ?? "male",
+    birthYear: answers.birthYear,
+    balighAge: answers.balighAge,
+    balighCertain: answers.balighCertain,
+    avgCycleDays: answers.avgCycleDays,
+    avgPeriodDays: answers.avgPeriodDays,
+    avgPeriodInRamadan: answers.avgPeriodInRamadan,
+    prayerPhases: answers.prayerDirectCounts ? null : (answers.prayerPhases ?? []),
+    prayerDirectCounts: answers.prayerDirectCounts ?? null,
+    fastingPhases: answers.fastingPhases ?? [],
+  })
+
+  const { error, data: profile } = await supabase
+    .from("profiles")
+    .upsert(
+      { user_id, locale: locale(), timezone: "Asia/Jakarta", onboarded_at: new Date().toISOString() },
+      { onConflict: "user_id" }
+    )
+    .select("onboarded_at")
+    .single()
+  if (error) throw error
+  if (!profile?.onboarded_at) throw new Error(t("onboarding.review.genericError"))
+
+  for (const [table, rows] of [
+    ["prayer_ledger", prayerBaselines(answers)],
+    ["fasting_ledger", fastingBaselines(answers)],
+  ] as const) {
+    if (rows.length === 0) continue
+    const { error } = await supabase
+      .from(table)
+      .insert(rows.map((row) => ({ ...row, user_id, entry_type: "baseline" })))
+    if (error) throw error
+  }
+  clearAnswers()
+  return true
 }
 
 export default function Review() {
   const navigate = useNavigate()
-  const { t } = useTranslation()
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const answers = getAnswers()
+  const [busy, setBusy] = createSignal(false)
+  const [error, setError] = createSignal<string | null>(null)
 
-  const data = getOnboardingData()
-  const profile = {
-    gender: (data.gender ?? "male") as "male" | "female",
-    avgPeriodDays: data.avgPeriodDays,
-    avgPeriodInRamadan: data.avgPeriodInRamadan,
-  }
-
-  // Prayer total — two paths: direct counts (new) or phases (legacy/settings re-run)
-  const prayerDirectCounts: Record<string, number> | null = data.prayerDirectCounts ?? null
-  const prayerPhases: PrayerPhaseData[] = data.prayerPhases ?? []
-  const fastingPhases: FastingPhaseData[] = data.fastingPhases ?? []
-
-  const totalPrayer = prayerDirectCounts
-    ? Object.values(prayerDirectCounts).reduce((s, v) => s + v, 0)
-    : prayerPhases.reduce((sum, p) => sum + prayerBaselineForPhase(p, profile), 0) * 5
-
-  const totalFasting = fastingPhases.reduce(
-    (sum, p) => sum + fastingBaselineForPhase(p, profile),
-    0
-  )
-
-  const handleConfirm = async () => {
-    setLoading(true)
+  const confirm = async () => {
+    setBusy(true)
     setError(null)
     try {
-      const supabase = await getSupabase()
-      const { data: { session } } = await supabase.auth.getSession()
-      if (!session) { navigate("/auth/sign-in"); return }
-
-      const uid = session.user.id
-
-      // All personal + phase data stays local only — not sent to DB
-      saveLocalProfile({
-        gender: data.gender ?? "male",
-        birthYear: data.birthYear,
-        balighAge: data.balighAge,
-        balighCertain: data.balighCertain,
-        avgCycleDays: data.avgCycleDays,
-        avgPeriodDays: data.avgPeriodDays,
-        avgPeriodInRamadan: data.avgPeriodInRamadan,
-        prayerPhases: prayerDirectCounts ? null : prayerPhases,
-        prayerDirectCounts: prayerDirectCounts ?? null,
-        fastingPhases,
-      })
-
-      // 1. Upsert profile
-      const { error: profileErr, data: updatedProfile } = await supabase
-        .from("profiles")
-        .upsert({
-          user_id: uid,
-          locale: "en",
-          timezone: "Asia/Jakarta",
-          onboarded_at: new Date().toISOString(),
-        }, { onConflict: "user_id" })
-        .select("onboarded_at")
-        .single()
-      if (profileErr) throw profileErr
-      if (!updatedProfile?.onboarded_at) throw new Error("Profile save failed — please try again.")
-
-      // 2. Prayer baselines — direct to ledger, no phase rows
-      if (prayerDirectCounts) {
-        const rows = PRAYERS
-          .filter((p) => (prayerDirectCounts[p] ?? 0) > 0)
-          .map((prayer) => ({
-            user_id: uid,
-            prayer,
-            entry_type: "baseline" as const,
-            amount: prayerDirectCounts[prayer],
-          }))
-        if (rows.length > 0) {
-          const { error: ledgerErr } = await supabase.from("prayer_ledger").insert(rows)
-          if (ledgerErr) throw ledgerErr
-        }
-      } else {
-        const prayerRows = prayerPhases.flatMap((phase) => {
-          const baseline = prayerBaselineForPhase(phase, profile)
-          if (baseline <= 0) return []
-          return PRAYERS.map((prayer) => ({
-            user_id: uid,
-            prayer,
-            entry_type: "baseline" as const,
-            amount: baseline,
-          }))
-        })
-        if (prayerRows.length > 0) {
-          const { error: ledgerErr } = await supabase.from("prayer_ledger").insert(prayerRows)
-          if (ledgerErr) throw ledgerErr
-        }
-      }
-
-      // 3. Fasting baselines — direct to ledger, no phase rows
-      const fastingRows = fastingPhases.flatMap((phase) => {
-        const baseline = fastingBaselineForPhase(phase, profile)
-        if (baseline <= 0) return []
-        return [{ user_id: uid, entry_type: "baseline" as const, amount: baseline }]
-      })
-      if (fastingRows.length > 0) {
-        const { error: ledgerErr } = await supabase.from("fasting_ledger").insert(fastingRows)
-        if (ledgerErr) throw ledgerErr
-      }
-
-      sessionStorage.removeItem("onboarding")
-      navigate("/log")
-    } catch (err: any) {
-      setError(err?.message ?? t("onboarding.review.genericError"))
+      navigate((await submit(answers)) ? "/log" : "/auth/sign-in")
+    } catch (err) {
+      setError((err as { message?: string } | null)?.message || t("onboarding.review.genericError"))
     } finally {
-      setLoading(false)
+      setBusy(false)
     }
   }
 
-  const prevStep = data.gender === "female" ? "/onboarding/menstruation" : "/onboarding/fasting"
-
   return (
-    <div className="max-w-md mx-auto space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold">{t("onboarding.review.title")}</h1>
-        <p className="text-muted-foreground text-sm mt-1">
-          {t("onboarding.review.subtitle")}
-        </p>
-      </div>
-
-      <div className="space-y-3">
-        <Card className="p-5">
-          <p className="text-sm text-muted-foreground mb-1">{t("onboarding.review.totalPrayer")}</p>
-          <p className="text-4xl font-bold">{totalPrayer.toLocaleString()}</p>
-          {prayerDirectCounts && (
-            <div className="mt-2 space-y-0.5">
-              {PRAYERS.map((p) => (
-                <p key={p} className="text-xs text-muted-foreground">
-                  {t(`prayers.${p}`)}: {(prayerDirectCounts[p] ?? 0).toLocaleString()}
-                </p>
-              ))}
-            </div>
+    <Step
+      title={t("onboarding.review.title")}
+      subtitle={t("onboarding.review.subtitle")}
+      back={answers.gender === "female" ? "/onboarding/menstruation" : "/onboarding/fasting"}
+      backLabel={t("onboarding.review.adjust")}
+      nextLabel={busy() ? t("onboarding.review.submitting") : t("onboarding.review.confirm")}
+      busy={busy()}
+      onNext={confirm}
+    >
+      <Total label={t("onboarding.review.totalPrayer")} value={sum(prayerBaselines(answers))}>
+        <Show when={answers.prayerDirectCounts}>
+          {(counts) => (
+            <ul class="mt-2 text-sm text-muted-foreground">
+              <For each={PRAYERS}>
+                {(prayer) => (
+                  <li>
+                    {t(`prayers.${prayer}`)}: {counts()[prayer].toLocaleString()}
+                  </li>
+                )}
+              </For>
+            </ul>
           )}
-        </Card>
-
-        <Card className="p-5">
-          <p className="text-sm text-muted-foreground mb-1">{t("onboarding.review.totalFasting")}</p>
-          <p className="text-4xl font-bold">{totalFasting.toLocaleString()}</p>
-          <p className="text-xs text-muted-foreground mt-1">{t("onboarding.review.days")}</p>
-        </Card>
-      </div>
-
-      {error && (
-        <p className="text-sm text-destructive bg-destructive/10 px-3 py-2 rounded">{error}</p>
-      )}
-
-      <p className="text-xs text-muted-foreground">
-        {t("onboarding.review.adjustLater")}
-      </p>
-
-      <div className="flex gap-3">
-        <Button variant="outline" onClick={() => navigate(prevStep)} className="flex-1" disabled={loading}>
-          {t("onboarding.review.adjust")}
-        </Button>
-        <Button onClick={handleConfirm} className="flex-1" disabled={loading}>
-          {loading ? t("onboarding.review.submitting") : t("onboarding.review.confirm")}
-        </Button>
-      </div>
-    </div>
+        </Show>
+      </Total>
+      <Total
+        label={t("onboarding.review.totalFasting")}
+        value={sum(fastingBaselines(answers))}
+        note={t("onboarding.review.days")}
+      />
+      <Show when={error()}>
+        <p role="alert" class="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
+          {error()}
+        </p>
+      </Show>
+      <p class="text-sm text-muted-foreground">{t("onboarding.review.adjustLater")}</p>
+    </Step>
   )
 }

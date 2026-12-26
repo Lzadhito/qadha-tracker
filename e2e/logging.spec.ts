@@ -49,6 +49,16 @@ test("a paid-off prayer stays today and is hidden otherwise", async ({ app, page
   await expect(page.getByText(app.t("log.allPrayersPaidOff"))).toHaveCount(0)
 })
 
+test("says so once every prayer and fast is made up", async ({ app, page, supabase }) => {
+  for (const table of ["prayer_ledger", "fasting_ledger"] as const)
+    for (const row of supabase.tables[table]) row.amount = 0
+  await app.openHome()
+  await expect(page.getByText(app.t("log.allPrayersPaidOff"))).toBeVisible()
+  await expect(app.prayerRow("subuh")).toHaveCount(0)
+  await expect(page.getByText(app.t("fastingCard.done"))).toBeVisible()
+  await expect(app.button("fastingCard.log1Fast")).toHaveCount(0)
+})
+
 test("backfills one prayer for yesterday", async ({ app, supabase }) => {
   await app.openHome()
   const sheet = await app.openPrayerSheet("subuh")
@@ -139,13 +149,48 @@ test("the calendar opens a day's entries and one entry", async ({ app, page, sup
   supabase.seedFasting({ entry_type: "qadha", amount: -1, logged_at: "2026-03-05T05:00:00Z" })
   await app.openHome()
   await app.expectDayCount(5, 2)
+  expect(await app.dayMarks(5)).toEqual(["subuh", "fasting"])
+  expect(await app.dayMarks(6)).toEqual([])
   await app.day(page, 6).click()
   await expect(page.getByRole("dialog")).toHaveCount(0)
   await app.day(page, 5).click()
   const rows = page.getByRole("dialog").getByRole("link")
   await expect(rows).toHaveCount(2)
+  await page.keyboard.press("Escape")
+  await expect(page.getByRole("dialog")).toHaveCount(0)
+  await expect(app.day(page, 5)).toBeFocused()
+  await page.keyboard.press("Enter")
   await rows.filter({ hasText: app.prayerName("subuh") }).click()
   await expect(app.heading("history.entryDetail")).toBeVisible()
   await page.goBack()
   await expect(app.homeTitle()).toBeVisible()
+})
+
+test("home fits a small screen with targets large enough to tap", async ({ app, page }) => {
+  await page.setViewportSize({ width: 360, height: 740 })
+  await app.openHome()
+  await app.logButton("maghrib").click()
+  await expect(app.undoButton("maghrib")).toBeVisible()
+  await app.button("common.undo").click() // the toast would cover what is below it
+  await expect(app.button("common.undo")).toHaveCount(0)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360)
+  // A button drawn smaller than 44px has to react to taps around it, so for those this asks the
+  // page what a tap near the edge would hit (21px, because hit testing rounds to whole pixels).
+  const small = await page
+    .getByRole("main")
+    .locator("button, a")
+    .evaluateAll((targets) =>
+      targets
+        .filter((target) => {
+          target.scrollIntoView({ block: "center" })
+          const box = target.getBoundingClientRect()
+          if (box.width >= 44 && box.height >= 44) return false
+          const x = box.x + box.width / 2
+          const y = box.y + box.height / 2
+          const points = [[x - 21, y], [x + 21, y], [x, y - 21], [x, y + 21]]
+          return !points.every(([px, py]) => target.contains(document.elementFromPoint(px, py)))
+        })
+        .map((target) => target.getAttribute("aria-label") ?? target.textContent)
+    )
+  expect(small).toEqual([])
 })

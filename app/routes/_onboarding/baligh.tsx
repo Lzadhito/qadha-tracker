@@ -1,149 +1,123 @@
-import { useState } from "react"
-import { useNavigate } from "react-router"
-import { useTranslation } from "react-i18next"
-import { Button } from "~/components/ui/button"
-import { Label } from "~/components/ui/label"
-import { RadioGroup, RadioGroupItem } from "~/components/ui/radio-group"
-import { Card } from "~/components/ui/card"
-import { Input } from "~/components/ui/input"
+import { createSignal, Show } from "solid-js"
+import { useNavigate } from "@solidjs/router"
+import { Step } from "~/components/onboarding/Step"
+import { Field, Input, Radio } from "~/components/ui/field"
+import { t } from "~/lib/i18n"
+import { birthYearOf, currentYear, getAnswers, saveAnswers } from "~/lib/onboarding"
 
-function getOnboardingData() {
-  return JSON.parse(sessionStorage.getItem("onboarding") || "{}")
-}
+type Branch = "remember" | "estimate" | "unknown"
 
 export default function Baligh() {
   const navigate = useNavigate()
-  const { t } = useTranslation()
-  const data = getOnboardingData()
-  const birthYear: number = data.birthYear ?? new Date().getFullYear() - 25
+  const answers = getAnswers()
+  const birthYear = birthYearOf(answers)
+  const female = answers.gender === "female"
 
-  const [branch, setBranch] = useState<"remember" | "estimate" | "unknown">("remember")
-  const [balighAge, setBalighAge] = useState("15")
-  const [balighYear, setBalighYear] = useState(String(birthYear + 15))
-  const [firstPeriodAge, setFirstPeriodAge] = useState("")
+  const [branch, setBranch] = createSignal<Branch>("remember")
+  const [balighAge, setBalighAge] = createSignal("15")
+  const [balighYear, setBalighYear] = createSignal(String(birthYear + 15))
+  const [firstPeriodAge, setFirstPeriodAge] = createSignal("")
 
-  const estimatedAge = data.gender === "female" && firstPeriodAge
-    ? Number(firstPeriodAge)
-    : Math.max(0, Number(balighYear) - birthYear)
+  const estimatedAge = () =>
+    female && firstPeriodAge() ? Number(firstPeriodAge()) : Math.max(0, Number(balighYear()) - birthYear)
 
-  const resolvedAge =
-    branch === "remember"
-      ? Number(balighAge)
-      : branch === "estimate"
-        ? estimatedAge
-        : 15
+  const age = () => {
+    if (branch() === "remember") return Number(balighAge())
+    return branch() === "estimate" ? estimatedAge() : 15
+  }
 
-  const handleNext = () => {
-    const saved = getOnboardingData()
-    saved.balighAge = resolvedAge
-    saved.balighCertain = branch === "remember"
-    sessionStorage.setItem("onboarding", JSON.stringify(saved))
+  const next = () => {
+    saveAnswers({ balighAge: age(), balighCertain: branch() === "remember" })
     navigate("/onboarding/prayers")
   }
 
   return (
-    <Card className="p-8 space-y-6 max-w-md mx-auto">
-      <div>
-        <h1 className="text-2xl font-bold">{t("onboarding.baligh.title")}</h1>
-        <p className="text-muted-foreground text-sm mt-1">
-          {t("onboarding.baligh.subtitle")}
-        </p>
-      </div>
+    <Step
+      title={t("onboarding.baligh.title")}
+      subtitle={t("onboarding.baligh.subtitle")}
+      back="/onboarding/basics"
+      onNext={next}
+    >
+      <fieldset class="space-y-1">
+        <legend class="sr-only">{t("onboarding.baligh.title")}</legend>
 
-      <RadioGroup value={branch} onValueChange={(v) => setBranch(v as typeof branch)}>
-        <div className="space-y-4">
-
-          {/* Branch 1: I remember */}
-          <div className="space-y-2">
-            <div className="flex items-center space-x-2">
-              <RadioGroupItem value="remember" id="remember" />
-              <Label htmlFor="remember" className="font-normal cursor-pointer">
-                {t("onboarding.baligh.remember")}
-              </Label>
-            </div>
-            {branch === "remember" && (
-              <div className="ml-6 space-y-1">
-                <Label className="text-xs">{t("onboarding.baligh.ageAtBaligh")}</Label>
+        <Radio
+          name="baligh"
+          label={t("onboarding.baligh.remember")}
+          checked={branch() === "remember"}
+          onSelect={() => setBranch("remember")}
+        />
+        <Show when={branch() === "remember"}>
+          <div class="ml-8 pb-3">
+            <Field label={t("onboarding.baligh.ageAtBaligh")}>
+              {(id) => (
                 <Input
+                  id={id}
                   type="number"
                   min={7}
                   max={25}
-                  value={balighAge}
-                  onChange={(e) => setBalighAge(e.target.value)}
-                  className="w-28"
+                  value={balighAge()}
+                  onInput={(e) => setBalighAge(e.currentTarget.value)}
+                  class="w-28"
                 />
-              </div>
-            )}
+              )}
+            </Field>
           </div>
+        </Show>
 
-          {/* Branch 2: Help me estimate */}
-          <div className="space-y-2">
-            <div className="flex items-center space-x-2">
-              <RadioGroupItem value="estimate" id="estimate" />
-              <Label htmlFor="estimate" className="font-normal cursor-pointer">
-                {t("onboarding.baligh.estimate")}
-              </Label>
-            </div>
-            {branch === "estimate" && (
-              <div className="ml-6 space-y-3">
-                <div className="space-y-1">
-                  <Label className="text-xs">{t("onboarding.baligh.yearBecame")}</Label>
+        <Radio
+          name="baligh"
+          label={t("onboarding.baligh.estimate")}
+          checked={branch() === "estimate"}
+          onSelect={() => setBranch("estimate")}
+        />
+        <Show when={branch() === "estimate"}>
+          <div class="ml-8 space-y-3 pb-3">
+            <Field label={t("onboarding.baligh.yearBecame")}>
+              {(id) => (
+                <Input
+                  id={id}
+                  type="number"
+                  min={birthYear + 7}
+                  max={currentYear()}
+                  value={balighYear()}
+                  onInput={(e) => setBalighYear(e.currentTarget.value)}
+                  class="w-28"
+                />
+              )}
+            </Field>
+            <Show when={female}>
+              <Field label={t("onboarding.baligh.firstPeriodAge")}>
+                {(id) => (
                   <Input
+                    id={id}
                     type="number"
-                    min={birthYear + 7}
-                    max={new Date().getFullYear()}
-                    value={balighYear}
-                    onChange={(e) => setBalighYear(e.target.value)}
-                    className="w-28"
+                    min={7}
+                    max={20}
+                    placeholder={t("onboarding.baligh.firstPeriodPlaceholder")}
+                    value={firstPeriodAge()}
+                    onInput={(e) => setFirstPeriodAge(e.currentTarget.value)}
+                    class="w-28"
                   />
-                </div>
-                {data.gender === "female" && (
-                  <div className="space-y-1">
-                    <Label className="text-xs">
-                      {t("onboarding.baligh.firstPeriodAge")}
-                    </Label>
-                    <Input
-                      type="number"
-                      min={7}
-                      max={20}
-                      placeholder={t("onboarding.baligh.firstPeriodPlaceholder")}
-                      value={firstPeriodAge}
-                      onChange={(e) => setFirstPeriodAge(e.target.value)}
-                      className="w-28"
-                    />
-                  </div>
                 )}
-                <p className="text-xs text-muted-foreground">
-                  {t("onboarding.baligh.estimatedAgeLabel")} <strong>{estimatedAge}</strong>
-                </p>
-              </div>
-            )}
-          </div>
-
-          {/* Branch 3: I don't know */}
-          <div className="flex items-center space-x-2">
-            <RadioGroupItem value="unknown" id="unknown" />
-            <Label htmlFor="unknown" className="font-normal cursor-pointer">
-              {t("onboarding.baligh.unknown")}
-            </Label>
-          </div>
-          {branch === "unknown" && (
-            <p className="ml-6 text-xs text-muted-foreground">
-              {t("onboarding.baligh.unknownNote")}
+              </Field>
+            </Show>
+            <p class="text-sm">
+              {t("onboarding.baligh.estimatedAgeLabel")} <strong>{estimatedAge()}</strong>
             </p>
-          )}
+          </div>
+        </Show>
 
-        </div>
-      </RadioGroup>
-
-      <div className="flex gap-3">
-        <Button variant="outline" onClick={() => navigate("/onboarding/basics")} className="flex-1">
-          {t("common.back")}
-        </Button>
-        <Button onClick={handleNext} className="flex-1">
-          {t("common.next")}
-        </Button>
-      </div>
-    </Card>
+        <Radio
+          name="baligh"
+          label={t("onboarding.baligh.unknown")}
+          checked={branch() === "unknown"}
+          onSelect={() => setBranch("unknown")}
+        />
+        <Show when={branch() === "unknown"}>
+          <p class="ml-8 text-sm text-muted-foreground">{t("onboarding.baligh.unknownNote")}</p>
+        </Show>
+      </fieldset>
+    </Step>
   )
 }

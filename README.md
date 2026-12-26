@@ -18,13 +18,13 @@ A web app for Muslims to track and manage missed (*qadha*) prayers and Ramadan f
 
 | Layer | Library |
 |---|---|
-| Framework | React Router v7 (SPA mode) |
-| UI | Tailwind CSS v4, shadcn/ui, Radix UI |
+| Framework | Solid 2, Solid Router (client-only) |
+| UI | Tailwind CSS v4, Kobalte |
 | Auth + DB | Supabase (Postgres) |
-| State | TanStack Query v5 |
+| State | TanStack Query core v5, with a small Solid adapter in `app/lib/queries/create-query.ts` |
 | i18n | i18next |
-| Testing | Vitest |
-| Tooling | Bun, Vite |
+| Testing | Vitest, Playwright |
+| Tooling | Bun, Vite 8 |
 
 ## Getting Started
 

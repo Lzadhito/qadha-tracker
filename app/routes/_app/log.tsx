@@ -1,137 +1,121 @@
-import { lazy, Suspense, useState } from "react"
-import { Link } from "react-router"
-import { useTranslation } from "react-i18next"
-import { CloudUpload, Settings } from "lucide-react"
-import { requireOnboarded } from "~/lib/guards"
+import { createMemo, createSignal, For, lazy, Loading, Show } from "solid-js"
+import { CalendarDays, CloudUpload, SlidersHorizontal } from "@lucide/solid"
+import { FastingCard } from "~/components/fasting/FastingCard"
+import { PrayerBand } from "~/components/prayer/PrayerBand"
+import { Button, buttonVariants } from "~/components/ui/button"
+import { Skeleton } from "~/components/ui/surface"
+import { formatDaysLeft, formatTodayDate } from "~/lib/format"
+import { t } from "~/lib/i18n"
 import {
   PRAYERS,
-  usePendingCount,
-  usePrayerRemaining,
-  useFastingRemaining,
-  useTodayPrayerLog,
   countByPrayer,
+  useFastingRemaining,
+  usePendingOps,
+  usePrayerRemaining,
+  useTodayPrayerLog,
   type Prayer,
 } from "~/lib/queries/use-remaining"
-import { formatTodayDate, formatDaysLeft } from "~/lib/format"
+import { cn } from "~/lib/utils"
 import { visiblePrayers } from "~/lib/visible-prayers"
-import { PrayerCard } from "~/components/prayer/PrayerCard"
-import { FastingCard } from "~/components/fasting/FastingCard"
-import { Button } from "~/components/ui/button"
-import { Skeleton } from "~/components/ui/skeleton"
-import { Separator } from "~/components/ui/separator"
 
-// Sheets pull in the dialog, calendar and date-fns. They render (closed) on mount, which starts
+// These pull in the dialog, calendar and date-fns. They render (closed) on mount, which starts
 // their download right after first paint instead of blocking it.
 const FastingLogSheet = lazy(() =>
   import("~/components/fasting/FastingLogSheet").then((m) => ({ default: m.FastingLogSheet }))
 )
-const DayLogSheet = lazy(() =>
-  import("~/components/prayer/DayLogSheet").then((m) => ({ default: m.DayLogSheet }))
-)
+const DayLogSheet = lazy(() => import("~/components/prayer/DayLogSheet").then((m) => ({ default: m.DayLogSheet })))
 const QadhaCalendar = lazy(() =>
   import("~/components/calendar/QadhaCalendar").then((m) => ({ default: m.QadhaCalendar }))
 )
 
-export async function clientLoader() {
-  return requireOnboarded()
-}
-
 export default function Log() {
-  const { t } = useTranslation()
   const prayers = usePrayerRemaining()
   const fasting = useFastingRemaining()
-  const todayLog = useTodayPrayerLog()
-  const pendingCount = usePendingCount()
-  const [fastingSheetOpen, setFastingSheetOpen] = useState(false)
-  // undefined = all prayers ("Log by day"); a prayer = that card's calendar icon
-  const [dayLogPrayer, setDayLogPrayer] = useState<Prayer | undefined>()
-  const [dayLogOpen, setDayLogOpen] = useState(false)
+  const today = useTodayPrayerLog()
+  const pending = usePendingOps()
+  const [fastingOpen, setFastingOpen] = createSignal(false)
+  // undefined = all prayers ("Log by day"); a prayer = that band's calendar icon
+  const [dayLogPrayer, setDayLogPrayer] = createSignal<Prayer | undefined>()
+  const [dayLogOpen, setDayLogOpen] = createSignal(false)
 
-  const todayDone = todayLog.data
-  const todayCounts = countByPrayer(todayDone)
-  const shownPrayers = visiblePrayers(PRAYERS, prayers.data, new Set(todayDone.map((e) => e.prayer)))
-
-  const prayerRemaining = prayers.data?.reduce((s, r) => s + r.remaining, 0) ?? 0
-  const fastingRemaining = fasting.data?.displayRemaining ?? 0
-  const prayerSummary = prayers.data ? formatDaysLeft(Math.ceil(prayerRemaining / 5), t) : null
-  const fastingSummary = fasting.data && fastingRemaining > 0 ? t("duration.day", { count: fastingRemaining }) : null
-
-  const today = formatTodayDate()
+  const todayCounts = createMemo(() => countByPrayer(today()))
+  const shown = createMemo(() => visiblePrayers(PRAYERS, prayers(), new Set(today().map((e) => e.prayer))))
+  // In days of all five prayers; null once everything is paid off.
+  const timeLeft = () => {
+    const rows = prayers()
+    return rows && formatDaysLeft(Math.ceil(rows.reduce((sum, r) => sum + r.displayRemaining, 0) / 5), t)
+  }
 
   const openDayLog = (prayer?: Prayer) => {
-    setDayLogPrayer(prayer)
+    setDayLogPrayer(() => prayer)
     setDayLogOpen(true)
   }
 
   return (
-    <div className="max-w-lg mx-auto px-4 py-6 space-y-2">
-      <p className="text-muted-foreground text-sm">{today}</p>
-      <div className="flex items-center justify-between mb-4">
-        <h1 className="text-xl font-bold flex items-center gap-2">
-          <img src="/sujud.svg" className="h-6 w-6" alt="" />
-          {t("log.title")}
-        </h1>
-        <Button asChild variant="ghost" size="icon" title={t("nav.settings")}>
-          <Link to="/settings" aria-label={t("nav.settings")}>
-            <Settings className="h-5 w-5" />
-          </Link>
-        </Button>
-      </div>
-
-      {(prayerSummary || fastingSummary || pendingCount > 0) && (
-        <div className="text-xs text-muted-foreground pb-1 space-y-0.5">
-          {prayerSummary && <p>{t("log.prayerLeft", { duration: prayerSummary })}</p>}
-          {fastingSummary && <p>{t("log.fastingLeft", { duration: fastingSummary })}</p>}
-          {pendingCount > 0 && (
-            <p className="flex items-center gap-1">
-              <CloudUpload className="h-3 w-3" />
-              {t("log.pendingSync", { count: pendingCount })}
-            </p>
-          )}
+    <div class="mx-auto max-w-lg">
+      <header class="bg-secondary px-5 pt-3 pb-3.5">
+        <div class="flex items-center justify-between">
+          <p class="text-[15px]">{formatTodayDate()}</p>
+          <a
+            href="/settings"
+            aria-label={t("nav.settings")}
+            class="-mr-2.5 grid size-11 place-items-center rounded-lg outline-none focus-visible:ring-[3px] focus-visible:ring-foreground"
+          >
+            <SlidersHorizontal class="size-[22px]" />
+          </a>
         </div>
-      )}
+        <h1 class="mt-1 text-[38px] leading-[1.02] font-bold tracking-tight text-balance">
+          <span class="sr-only">{t("log.title")}: </span>
+          <Show when={prayers()} fallback={<Skeleton class="h-10 w-64 bg-foreground/10" />}>
+            {timeLeft() ? t("log.left", { duration: timeLeft() }) : t("log.allPrayersPaidOff")}
+          </Show>
+        </h1>
+        <div class="mt-2 flex min-h-11 items-center justify-between gap-3">
+          <div class="text-[15px]">
+            <p>{t("log.doneToday", { count: today().length })}</p>
+            <Show when={pending().length > 0}>
+              <p class="flex items-center gap-1.5 text-sm">
+                <CloudUpload class="size-4 shrink-0" />
+                {t("log.pendingSync", { count: pending().length })}
+              </p>
+            </Show>
+          </div>
+          <Button variant="secondary" class="bg-background" onClick={() => openDayLog()}>
+            <CalendarDays />
+            {t("log.logByDay")}
+          </Button>
+        </div>
+      </header>
 
-      {/* Recording never waits on data: only the counts below fill in once loaded. */}
-      <div className="flex flex-col gap-2 pb-2">
-        <Button size="sm" className="w-full text-xs" onClick={() => openDayLog()}>
-          {t("log.logByDay")}
-        </Button>
-      </div>
+      {/* Recording never waits on data: only the counts fill in once loaded. */}
+      <ul>
+        <For each={shown()}>
+          {(prayer) => (
+            <PrayerBand
+              prayer={prayer}
+              remaining={prayers()?.find((r) => r.prayer === prayer)?.displayRemaining}
+              todayCount={todayCounts()[prayer]}
+              onPickDate={() => openDayLog(prayer)}
+            />
+          )}
+        </For>
+      </ul>
 
-      <div className="rounded-xl border border-border bg-card px-4">
-        {shownPrayers.length === 0 && (
-          <p className="py-4 text-center text-sm text-muted-foreground">{t("log.allPrayersPaidOff")}</p>
-        )}
-        {shownPrayers.map((p) => (
-          <PrayerCard
-            key={p}
-            prayer={p}
-            remaining={prayers.data?.find((r) => r.prayer === p)?.displayRemaining}
-            todayCount={todayCounts[p]}
-            onPickDate={openDayLog}
-          />
-        ))}
-      </div>
+      <FastingCard remaining={fasting()?.displayRemaining} onLog={() => setFastingOpen(true)} />
 
-      <Separator className="my-4" />
+      <section class="px-3.5 pt-3 pb-6">
+        <Loading fallback={<Skeleton class="h-[22rem] rounded-xl" />}>
+          <QadhaCalendar />
+        </Loading>
+        <a href="/history" class={cn(buttonVariants({ variant: "outline" }), "mt-5 flex w-full")}>
+          {t("calendar.viewHistory")}
+        </a>
+      </section>
 
-      <div className="rounded-xl border border-border bg-card px-4">
-        <FastingCard remaining={fasting.data?.displayRemaining} onLog={() => setFastingSheetOpen(true)} />
-      </div>
-
-      <Separator className="my-4" />
-
-      <Suspense fallback={<Skeleton className="h-[22rem] w-full rounded-xl" />}>
-        <QadhaCalendar />
-      </Suspense>
-      <Button asChild variant="ghost" className="w-full mt-2 text-muted-foreground">
-        <Link to="/history">{t("calendar.viewHistory")}</Link>
-      </Button>
-
-      <Suspense fallback={null}>
-        <FastingLogSheet open={fastingSheetOpen} onOpenChange={setFastingSheetOpen} />
-        <DayLogSheet open={dayLogOpen} onOpenChange={setDayLogOpen} todayDone={todayDone} prayer={dayLogPrayer} />
-      </Suspense>
+      <Loading>
+        <FastingLogSheet open={fastingOpen()} onOpenChange={setFastingOpen} />
+        <DayLogSheet open={dayLogOpen()} onOpenChange={setDayLogOpen} todayDone={today()} prayer={dayLogPrayer()} />
+      </Loading>
     </div>
   )
 }

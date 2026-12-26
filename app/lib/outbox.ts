@@ -68,10 +68,6 @@ export function getOps(): Op[] {
   return ops
 }
 
-export function getServerOps(): Op[] {
-  return EMPTY
-}
-
 export function subscribe(listener: () => void) {
   listeners.add(listener)
   return () => {

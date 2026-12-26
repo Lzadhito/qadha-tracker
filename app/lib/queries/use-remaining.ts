@@ -1,12 +1,10 @@
-import { useMemo, useSyncExternalStore } from "react"
-import { useQuery } from "@tanstack/react-query"
+import { createMemo, createSignal, type Accessor } from "solid-js"
 import { getSupabase, readStoredSession } from "~/lib/supabase"
 import { queryClient } from "~/lib/query-client"
 import {
   applyToDayLog,
   fastingDelta,
   getOps,
-  getServerOps,
   prayerDeltas,
   removeOp,
   subscribe,
@@ -14,6 +12,7 @@ import {
   type Op,
 } from "~/lib/outbox"
 import { wibDateKey, wibDayRange } from "~/lib/wib"
+import { createQuery } from "./create-query"
 
 export const PRAYERS = ["subuh", "zuhur", "asar", "maghrib", "isya"] as const
 export type Prayer = (typeof PRAYERS)[number]
@@ -82,14 +81,14 @@ async function requireSession() {
   return { supabase, session }
 }
 
-export function usePendingOps(): Op[] {
-  const ops = useSyncExternalStore(subscribe, getOps, getServerOps)
-  const uid = readStoredSession()?.user.id
-  return useMemo(() => ops.filter((op) => op.uid === uid), [ops, uid])
-}
+const [ops, setOps] = createSignal(getOps())
+subscribe(() => setOps(getOps()))
 
-export function usePendingCount(): number {
-  return usePendingOps().length
+export function usePendingOps(): Accessor<Op[]> {
+  return createMemo(() => {
+    const uid = readStoredSession()?.user.id
+    return ops().filter((op) => op.uid === uid)
+  })
 }
 
 // ─── Merging (pure, shared with the sync ack below) ──────────────────────────
@@ -155,8 +154,9 @@ export async function commitSyncedOp(op: Op, applied: boolean) {
 
 // ─── Hooks ───────────────────────────────────────────────────────────────────
 
-export function usePrayerRemaining() {
-  const query = useQuery({
+// Undefined until the first answer, cached or fetched.
+export function usePrayerRemaining(): Accessor<PrayerRemaining[] | undefined> {
+  const query = createQuery<PrayerRemaining[]>(() => ({
     queryKey: ["prayer-remaining"],
     initialData: () => cachedData<PrayerRemaining[]>("prayer-remaining"),
     initialDataUpdatedAt: 0,
@@ -182,10 +182,12 @@ export function usePrayerRemaining() {
       writeCache("prayer-remaining", result)
       return result
     },
-  })
+  }))
   const pending = usePendingOps()
-  const data = useMemo(() => query.data && withPrayerOps(query.data, pending), [query.data, pending])
-  return { data, isLoading: query.isLoading }
+  return createMemo(() => {
+    const { data } = query()
+    return data && withPrayerOps(data, pending())
+  })
 }
 
 async function fetchDayLog(dateKey: string): Promise<DayEntry[]> {
@@ -206,9 +208,9 @@ async function fetchDayLog(dateKey: string): Promise<DayEntry[]> {
   }))
 }
 
-export function useTodayPrayerLog() {
+export function useTodayPrayerLog(): Accessor<DayEntry[]> {
   const dateKey = wibDateStr()
-  const query = useQuery({
+  const query = createQuery<DayEntry[]>(() => ({
     queryKey: ["prayer-today", dateKey],
     initialData: () => {
       const cached = cachedData<{ dateKey: string; entries?: DayEntry[] }>("prayer-today")
@@ -220,32 +222,29 @@ export function useTodayPrayerLog() {
       writeCache("prayer-today", { dateKey, entries })
       return entries
     },
-  })
+  }))
   const pending = usePendingOps()
   // Pending logs count even before the server answers, so "logged today" is instant.
-  const data = useMemo(
-    () => withDayOps(query.data ?? [], pending, dateKey),
-    [query.data, pending, dateKey]
-  )
-  return { data }
+  return createMemo(() => withDayOps(query().data ?? [], pending(), dateKey))
 }
 
-export function useDatePrayerLog(dateKey: string | null) {
-  const query = useQuery({
-    queryKey: ["prayer-date", dateKey],
-    enabled: !!dateKey,
-    queryFn: () => fetchDayLog(dateKey!),
-  })
+// Undefined while loading, or when no day is asked for.
+export function useDatePrayerLog(dateKey: Accessor<string | null>): Accessor<DayEntry[] | undefined> {
+  const query = createQuery<DayEntry[]>(() => ({
+    queryKey: ["prayer-date", dateKey()],
+    enabled: !!dateKey(),
+    queryFn: () => fetchDayLog(dateKey()!),
+  }))
   const pending = usePendingOps()
-  const data = useMemo(
-    () => (query.data && dateKey ? withDayOps(query.data, pending, dateKey) : query.data),
-    [query.data, pending, dateKey]
-  )
-  return { data, isLoading: query.isLoading }
+  return createMemo(() => {
+    const { data } = query()
+    const key = dateKey()
+    return data && key ? withDayOps(data, pending(), key) : undefined
+  })
 }
 
-export function useFastingRemaining() {
-  const query = useQuery({
+export function useFastingRemaining(): Accessor<FastingRemaining | undefined> {
+  const query = createQuery<FastingRemaining>(() => ({
     queryKey: ["fasting-remaining"],
     initialData: () => cachedData<FastingRemaining>("fasting-remaining"),
     initialDataUpdatedAt: 0,
@@ -266,8 +265,10 @@ export function useFastingRemaining() {
       writeCache("fasting-remaining", result)
       return result
     },
-  })
+  }))
   const pending = usePendingOps()
-  const data = useMemo(() => query.data && withFastingOps(query.data, pending), [query.data, pending])
-  return { data, isLoading: query.isLoading }
+  return createMemo(() => {
+    const { data } = query()
+    return data && withFastingOps(data, pending())
+  })
 }

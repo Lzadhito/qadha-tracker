@@ -39,29 +39,30 @@ export class App {
 
   prayerRow(prayer: Prayer): Locator {
     return this.page
-      .locator("div")
-      .filter({ has: this.page.getByText(this.prayerName(prayer), { exact: true }) })
-      .filter({ has: this.page.getByRole("button", { name: this.t("prayerCard.qadha") }) })
-      .last()
+      .getByRole("listitem")
+      .filter({ has: this.page.getByRole("heading", { name: this.prayerName(prayer), exact: true }) })
   }
 
   logButton(prayer: Prayer) {
-    return this.prayerRow(prayer).getByRole("button", { name: this.t("prayerCard.qadha") })
+    return this.button("prayerCard.log", { prayer: this.prayerName(prayer) })
   }
 
   undoButton(prayer: Prayer) {
-    return this.prayerRow(prayer).getByRole("button", { name: this.t("prayerCard.undoTitle") })
+    return this.button("prayerCard.undoOne", { prayer: this.prayerName(prayer) })
   }
 
   async expectRemaining(prayer: Prayer, days: number) {
-    const duration = this.t("duration.day", { count: days })
-    await expect(this.prayerRow(prayer)).toContainText(this.t("prayerCard.remaining", { duration }))
+    await expect(this.prayerRow(prayer).getByText(this.daysLeft(days), { exact: true })).toBeVisible()
+  }
+
+  // How the app writes a number of days shorter than a month.
+  daysLeft(days: number) {
+    return this.t("duration.day", { count: days })
   }
 
   async expectTodayCount(prayer: Prayer, count: number) {
-    const label = this.prayerRow(prayer).getByText(/×\d/)
-    if (count === 0) await expect(label).toHaveCount(0)
-    else await expect(label).toContainText(this.t("prayerCard.todayCount", { count }))
+    if (count === 0) await expect(this.undoButton(prayer)).toHaveCount(0)
+    else await expect(this.undoButton(prayer)).toHaveText(`×${count}`)
   }
 
   async expectPending(count: number) {
@@ -71,7 +72,7 @@ export class App {
   }
 
   async openPrayerSheet(prayer: Prayer) {
-    await this.prayerRow(prayer).getByRole("button", { name: this.t("prayerCard.pickDate") }).click()
+    await this.button("prayerCard.pickDateFor", { prayer: this.prayerName(prayer) }).click()
     return this.sheet(this.t("dayLog.titleOne", { prayer: this.prayerName(prayer) }))
   }
 
@@ -93,16 +94,32 @@ export class App {
 
   // A day of March 2026 in any calendar inside `scope`.
   day(scope: Locator | Page, day: number) {
-    return scope.getByRole("grid").getByRole("button", { name: new RegExp(`March ${day}(st|nd|rd|th),`) })
+    return scope.getByRole("grid").getByRole("button", { name: this.dayName(day) })
   }
 
-  // The sheet opens with yesterday (the 11th) chosen, and one tap on an earlier day extends to it.
-  async pickRange(sheet: Locator, from: number, _to: 11) {
+  private dayName(day: number) {
+    const month = this.lang === "id" ? "Maret" : "March"
+    return new RegExp(`\\b(${day} ${month}|${month} ${day}),? 2026`)
+  }
+
+  async pickRange(sheet: Locator, from: number, to: number) {
     await this.day(sheet, from).click()
+    await this.day(sheet, to).click()
   }
 
   async expectDayCount(day: number, count: number) {
-    await expect(this.day(this.page, day)).toContainText(this.t("calendar.hasQadha", { count }))
+    await expect(this.day(this.page, day)).toHaveAccessibleName(
+      new RegExp(`${this.t("calendar.hasQadha", { count })}$`)
+    )
+  }
+
+  // What is drawn on a day of the home calendar.
+  dayMarks(day: number) {
+    return this.page
+      .getByRole("gridcell")
+      .filter({ has: this.page.getByRole("button", { name: this.dayName(day) }) })
+      .locator("[data-mark]")
+      .evaluateAll((marks) => marks.map((mark) => mark.getAttribute("data-mark")))
   }
 
   // Shared ----------------------------------------------------------------
@@ -112,34 +129,20 @@ export class App {
   }
 
   async goBack() {
-    await this.page.getByRole("button", { name: this.t("common.back") }).click()
+    await this.page.getByRole("link", { name: this.t("common.back") }).click()
   }
 
   heading(key: string) {
     return this.page.getByRole("heading", { name: this.t(key), exact: true })
   }
 
-  // The field that follows a visible label, whether or not the two are linked.
+  // The last field with this label.
   field(key: string, scope: Locator | Page = this.page) {
-    return scope
-      .locator("div")
-      .filter({ has: this.page.getByText(this.t(key), { exact: true }) })
-      .filter({ has: this.page.locator("input") })
-      .last()
-      .locator("input")
-      .first()
+    return scope.getByLabel(this.t(key), { exact: true }).last()
   }
 
   async choose(labelKey: string, option: string, scope: Locator | Page = this.page) {
-    await scope
-      .locator("div")
-      .filter({ has: this.page.getByText(this.t(labelKey), { exact: true }) })
-      .filter({ has: this.page.locator("[aria-haspopup=listbox], [role=combobox]") })
-      .last()
-      .locator("[aria-haspopup=listbox], [role=combobox]")
-      .first()
-      .click()
-    await this.page.getByRole("option", { name: option, exact: true }).click()
+    await this.field(labelKey, scope).selectOption({ label: option })
   }
 }
 

@@ -1,220 +1,163 @@
-import { useState } from "react"
-import { useNavigate } from "react-router"
-import { useTranslation } from "react-i18next"
-import { Button } from "~/components/ui/button"
-import { Card } from "~/components/ui/card"
-import { Input } from "~/components/ui/input"
-import { Label } from "~/components/ui/label"
-import { RadioGroup, RadioGroupItem } from "~/components/ui/radio-group"
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "~/components/ui/tabs"
-import { PrayerPhaseCard } from "~/components/onboarding/PhaseEditor"
-import type { PrayerPhaseData } from "~/components/onboarding/PhaseEditor"
+import { createMemo, createSignal, For, Show, snapshot } from "solid-js"
+import { useNavigate } from "@solidjs/router"
+import { createPhases, PrayerPhases, type PrayerPhaseData } from "~/components/onboarding/PhaseEditor"
+import { Step, Total } from "~/components/onboarding/Step"
+import { Field, Input, Radio } from "~/components/ui/field"
+import { TabsContent, TabsList, TabsRoot } from "~/components/ui/tabs"
 import { prayerBaselineForPhase } from "~/lib/calculations"
+import { t } from "~/lib/i18n"
+import { balighYearOf, getAnswers, saveAnswers } from "~/lib/onboarding"
+import { PRAYERS, type Prayer } from "~/lib/queries/use-remaining"
 
-type QuickMethod = "years" | "months" | "days" | "exact"
+const QUICK_METHODS = [
+  { value: "years", label: "onboarding.prayers.byYears", unit: "onboarding.prayers.unitYears", days: 365 },
+  { value: "months", label: "onboarding.prayers.byMonths", unit: "onboarding.prayers.unitMonths", days: 30 },
+  { value: "days", label: "onboarding.prayers.byDays", unit: "onboarding.prayers.unitDays", days: 1 },
+] as const
+type QuickMethod = (typeof QUICK_METHODS)[number]["value"] | "exact"
 
-const PRAYERS = ["subuh", "zuhur", "asar", "maghrib", "isya"] as const
-type Prayer = typeof PRAYERS[number]
-
-const currentYear = new Date().getFullYear()
-
-function newPhase(startYear: number, endYear: number): PrayerPhaseData {
-  return { id: crypto.randomUUID(), startYear, endYear, pattern: "completely_missed", missedPct: 100 }
-}
-
-function getOnboardingData() {
-  return JSON.parse(sessionStorage.getItem("onboarding") || "{}")
-}
-
-function getBalighYear(): number {
-  const data = getOnboardingData()
-  return (data.birthYear ?? currentYear - 25) + (data.balighAge ?? 15)
-}
-
-const QUICK_METHODS: { value: QuickMethod; label: string }[] = [
-  { value: "years", label: "onboarding.prayers.byYears" },
-  { value: "months", label: "onboarding.prayers.byMonths" },
-  { value: "days", label: "onboarding.prayers.byDays" },
-  { value: "exact", label: "onboarding.prayers.exactOption" },
-]
+const count = (value: string) => Math.max(0, Number(value) || 0)
 
 export default function Prayers() {
   const navigate = useNavigate()
-  const { t } = useTranslation()
-  const balighYear = getBalighYear()
+  const answers = getAnswers()
+  const profile = { gender: answers.gender ?? "male", avgPeriodDays: answers.avgPeriodDays }
 
-  // Phase mode
-  const [phases, setPhases] = useState<PrayerPhaseData[]>([newPhase(balighYear, currentYear)])
-  const update = (id: string, updates: Partial<PrayerPhaseData>) =>
-    setPhases((prev) => prev.map((p) => (p.id === id ? { ...p, ...updates } : p)))
-  const remove = (id: string) => setPhases((prev) => prev.filter((p) => p.id !== id))
-  const addPhase = () => {
-    const last = phases[phases.length - 1]
-    setPhases((prev) => [...prev, newPhase(last ? last.endYear : balighYear, currentYear)])
-  }
+  const [mode, setMode] = createSignal("phase")
+  const source = createPhases<PrayerPhaseData>(balighYearOf(answers), {
+    pattern: "completely_missed",
+    missedPct: 100,
+  })
+  const phasePerPrayer = createMemo(() =>
+    source.phases.reduce((sum, p) => sum + prayerBaselineForPhase(p, profile), 0)
+  )
 
-  // Quick mode
-  const [quickMethod, setQuickMethod] = useState<QuickMethod>("years")
-  const [quickValue, setQuickValue] = useState("")
-  const [exact, setExact] = useState<Record<Prayer, string>>({
+  const [quickMethod, setQuickMethod] = createSignal<QuickMethod>("years")
+  const [quickValue, setQuickValue] = createSignal("")
+  const [exact, setExact] = createSignal<Record<Prayer, string>>({
     subuh: "", zuhur: "", asar: "", maghrib: "", isya: "",
   })
+  // Undefined for exact counts, which need no conversion.
+  const unit = () => QUICK_METHODS.find((m) => m.value === quickMethod())
+  const quickCounts = createMemo(() => {
+    const conversion = unit()
+    return Object.fromEntries(
+      PRAYERS.map((p) => [p, conversion ? Math.round(count(quickValue()) * conversion.days) : count(exact()[p])])
+    ) as Record<Prayer, number>
+  })
+  const quickTotal = () => Object.values(quickCounts()).reduce((sum, n) => sum + n, 0)
 
-  const data = getOnboardingData()
-  const profile = { gender: data.gender ?? "male", avgPeriodDays: data.avgPeriodDays }
-
-  // Phase totals
-  const phasePerPrayer = phases.reduce((sum, p) => sum + prayerBaselineForPhase(p, profile), 0)
-  const phaseTotal = phasePerPrayer * 5
-
-  // Quick totals
-  const toDays = (v: string): number => {
-    const n = Math.max(0, Number(v) || 0)
-    if (quickMethod === "years") return Math.round(n * 365)
-    if (quickMethod === "months") return Math.round(n * 30)
-    return Math.round(n)
-  }
-  const quickCounts: Record<Prayer, number> =
-    quickMethod === "exact"
-      ? { subuh: Math.max(0, Number(exact.subuh) || 0), zuhur: Math.max(0, Number(exact.zuhur) || 0), asar: Math.max(0, Number(exact.asar) || 0), maghrib: Math.max(0, Number(exact.maghrib) || 0), isya: Math.max(0, Number(exact.isya) || 0) }
-      : { subuh: toDays(quickValue), zuhur: toDays(quickValue), asar: toDays(quickValue), maghrib: toDays(quickValue), isya: toDays(quickValue) }
-  const quickTotal = Object.values(quickCounts).reduce((s, v) => s + v, 0)
-  const unitKey = quickMethod === "years" ? "Years" : quickMethod === "months" ? "Months" : "Days"
-
-  const handleNext = (mode: "phase" | "quick") => {
-    const saved = getOnboardingData()
-    if (mode === "phase") {
-      saved.prayerPhases = phases
-      delete saved.prayerDirectCounts
-    } else {
-      saved.prayerDirectCounts = quickCounts
-      delete saved.prayerPhases
-    }
-    sessionStorage.setItem("onboarding", JSON.stringify(saved))
+  const next = () => {
+    saveAnswers(
+      mode() === "phase"
+        ? { prayerPhases: snapshot(source.phases), prayerDirectCounts: undefined }
+        : { prayerDirectCounts: quickCounts(), prayerPhases: undefined }
+    )
     navigate("/onboarding/fasting")
   }
 
   return (
-    <div className="max-w-md mx-auto space-y-4">
-      <div>
-        <h1 className="text-2xl font-bold">{t("onboarding.prayers.title")}</h1>
-        <p className="text-muted-foreground text-sm mt-1">
-          {t("onboarding.prayers.subtitle")}
-        </p>
-      </div>
+    <Step
+      title={t("onboarding.prayers.title")}
+      subtitle={t("onboarding.prayers.subtitle")}
+      back="/onboarding/baligh"
+      onNext={next}
+    >
+      <TabsRoot value={mode()} onChange={setMode}>
+        <TabsList
+          tabs={[
+            { value: "phase", label: t("onboarding.prayers.tabPhases") },
+            { value: "quick", label: t("onboarding.prayers.tabQuick") },
+          ]}
+        />
 
-      <Tabs defaultValue="phase">
-        <TabsList className="w-full">
-          <TabsTrigger value="phase" className="flex-1">{t("onboarding.prayers.tabPhases")}</TabsTrigger>
-          <TabsTrigger value="quick" className="flex-1">{t("onboarding.prayers.tabQuick")}</TabsTrigger>
-        </TabsList>
-
-        {/* ── Phase mode ── */}
-        <TabsContent value="phase" className="space-y-3 mt-4">
-          <p className="text-xs text-muted-foreground">
-            {t("onboarding.prayers.phasesDesc")}
-          </p>
-
-          {phases.map((phase, i) => (
-            <PrayerPhaseCard
-              key={phase.id}
-              phase={phase}
-              index={i}
-              total={phases.length}
-              onChange={update}
-              onRemove={remove}
+        <TabsContent value="phase" class="mt-5 space-y-4 outline-none">
+          <p class="text-sm text-muted-foreground">{t("onboarding.prayers.phasesDesc")}</p>
+          <PrayerPhases source={source} />
+          <Show when={phasePerPrayer() > 0}>
+            <Total
+              label={t("onboarding.prayers.estimatedTotal")}
+              value={phasePerPrayer() * 5}
+              note={t("onboarding.prayers.perPrayer", { count: phasePerPrayer() })}
             />
-          ))}
-
-          <Button variant="outline" className="w-full" onClick={addPhase}>
-            {t("onboarding.prayers.addPhase")}
-          </Button>
-
-          {phaseTotal > 0 && (
-            <Card className="p-4 bg-muted/30">
-              <p className="text-sm text-muted-foreground">{t("onboarding.prayers.estimatedTotal")}</p>
-              <p className="text-2xl font-bold">{phaseTotal.toLocaleString()}</p>
-              <p className="text-xs text-muted-foreground">{t("onboarding.prayers.perPrayer", { count: phasePerPrayer })}</p>
-            </Card>
-          )}
-
-          <div className="flex gap-3 pt-2">
-            <Button variant="outline" onClick={() => navigate("/onboarding/baligh")} className="flex-1">{t("common.back")}</Button>
-            <Button onClick={() => handleNext("phase")} className="flex-1">{t("common.next")}</Button>
-          </div>
+          </Show>
         </TabsContent>
 
-        {/* ── Quick mode ── */}
-        <TabsContent value="quick" className="space-y-4 mt-4">
-          <p className="text-xs text-muted-foreground">
-            {t("onboarding.prayers.quickDesc")}
-          </p>
-
-          <RadioGroup
-            value={quickMethod}
-            onValueChange={(v) => setQuickMethod(v as QuickMethod)}
-            className="space-y-2"
-          >
-            {QUICK_METHODS.map(({ value, label }) => (
-              <div key={value} className="flex items-center space-x-2">
-                <RadioGroupItem value={value} id={`quick-${value}`} />
-                <Label htmlFor={`quick-${value}`} className="font-normal cursor-pointer">
-                  {t(label)}
-                </Label>
-              </div>
-            ))}
-          </RadioGroup>
-
-          {quickMethod !== "exact" && (
-            <div className="space-y-1">
-              <Label>{t("onboarding.prayers.howMany", { unit: t(`onboarding.prayers.unit${unitKey}`) })}</Label>
-              <div className="flex items-center gap-2">
-                <Input
-                  type="number"
-                  min={0}
-                  value={quickValue}
-                  onChange={(e) => setQuickValue(e.target.value)}
-                  placeholder="0"
-                  className="w-32"
+        <TabsContent value="quick" class="mt-5 space-y-4 outline-none">
+          <p class="text-sm text-muted-foreground">{t("onboarding.prayers.quickDesc")}</p>
+          <fieldset>
+            <legend class="sr-only">{t("onboarding.prayers.tabQuick")}</legend>
+            <For each={QUICK_METHODS}>
+              {(method) => (
+                <Radio
+                  name="quick"
+                  label={t(method.label)}
+                  checked={quickMethod() === method.value}
+                  onSelect={() => setQuickMethod(method.value)}
                 />
-                <span className="text-sm text-muted-foreground">{t(`onboarding.prayers.unit${unitKey}`)}</span>
+              )}
+            </For>
+            <Radio
+              name="quick"
+              label={t("onboarding.prayers.exactOption")}
+              checked={quickMethod() === "exact"}
+              onSelect={() => setQuickMethod("exact")}
+            />
+          </fieldset>
+
+          <Show
+            when={unit()}
+            fallback={
+              <div class="space-y-2">
+                <For each={PRAYERS}>
+                  {(prayer) => (
+                    <Field inline label={t(`prayers.${prayer}`)}>
+                      {(id) => (
+                        <Input
+                          id={id}
+                          type="number"
+                          min={0}
+                          placeholder="0"
+                          value={exact()[prayer]}
+                          onInput={(e) => setExact({ ...exact(), [prayer]: e.currentTarget.value })}
+                          class="w-32"
+                        />
+                      )}
+                    </Field>
+                  )}
+                </For>
               </div>
-            </div>
-          )}
+            }
+          >
+            {(method) => (
+              <Field label={t("onboarding.prayers.howMany", { unit: t(method().unit) })}>
+                {(id) => (
+                  <div class="flex items-center gap-3">
+                    <Input
+                      id={id}
+                      type="number"
+                      min={0}
+                      placeholder="0"
+                      value={quickValue()}
+                      onInput={(e) => setQuickValue(e.currentTarget.value)}
+                      class="w-32"
+                    />
+                    <span class="text-sm">{t(method().unit)}</span>
+                  </div>
+                )}
+              </Field>
+            )}
+          </Show>
 
-          {quickMethod === "exact" && (
-            <div className="space-y-3">
-              {PRAYERS.map((p) => (
-                <div key={p} className="flex items-center gap-3">
-                  <Label className="w-36 text-sm shrink-0">{t(`prayers.${p}`)}</Label>
-                  <Input
-                    type="number"
-                    min={0}
-                    value={exact[p]}
-                    onChange={(e) => setExact((prev) => ({ ...prev, [p]: e.target.value }))}
-                    placeholder="0"
-                    className="w-32"
-                  />
-                  <span className="text-xs text-muted-foreground">{t("onboarding.prayers.prayersUnit")}</span>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {quickTotal > 0 && (
-            <Card className="p-4 bg-muted/30">
-              <p className="text-sm text-muted-foreground">{t("onboarding.prayers.estimatedTotal")}</p>
-              <p className="text-2xl font-bold">{quickTotal.toLocaleString()}</p>
-              <p className="text-xs text-muted-foreground">{t("onboarding.prayers.prayersAcross")}</p>
-            </Card>
-          )}
-
-          <div className="flex gap-3 pt-2">
-            <Button variant="outline" onClick={() => navigate("/onboarding/baligh")} className="flex-1">{t("common.back")}</Button>
-            <Button onClick={() => handleNext("quick")} className="flex-1">{t("common.next")}</Button>
-          </div>
+          <Show when={quickTotal() > 0}>
+            <Total
+              label={t("onboarding.prayers.estimatedTotal")}
+              value={quickTotal()}
+              note={t("onboarding.prayers.prayersAcross")}
+            />
+          </Show>
         </TabsContent>
-      </Tabs>
-    </div>
+      </TabsRoot>
+    </Step>
   )
 }

@@ -1,5 +1,17 @@
 Qadha Tracker — Tech Plan (PRD → Implementation Sequence)
 
+ Current stack (December 2026)
+
+ The app moved from React to Solid; see openspec/changes/migrate-to-solid-bun/design.md for why. Everything below this
+ section is the original plan for the React version, kept as history: its package names, file paths and npm commands
+ no longer apply.
+
+- UI: Solid 2 with Solid Router, client-only (no SSR). Entry index.html -> app/main.tsx, routes in app/router.tsx
+- Components: app/components/ui on Kobalte (dialogs, tabs, calendar) and native form controls, styled with Tailwind v4
+- Data: supabase-js through the localStorage outbox (app/lib/outbox.ts, sync.ts) and TanStack Query core
+- Text: i18next with the reactive t() in app/lib/i18n
+- Tooling: Bun installs and runs scripts, Vite 8 builds, Vitest and Playwright test, Netlify hosts
+
  Context
 
  PRD at docs/PRD.md defines a privacy-first, mobile-first PWA for Muslims tracking qadha (missed prayers + fasts).

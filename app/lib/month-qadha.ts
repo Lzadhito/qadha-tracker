@@ -58,7 +58,22 @@ export function groupByDay(entries: QadhaEntry[]): Map<string, QadhaEntry[]> {
   return days
 }
 
-// How many qadha were done per day. Amounts are stored negative (-1 per qadha), so use the size.
-export function countByDay(days: Map<string, QadhaEntry[]>): Map<string, number> {
-  return new Map([...days].map(([day, list]) => [day, list.reduce((n, e) => n + Math.abs(e.amount), 0)]))
+export interface DayMarks {
+  prayers: Set<Prayer>
+  fasting: boolean
+  // Qadha done that day, for screen readers. Amounts are stored negative (-1 each), so the size counts.
+  count: number
+}
+
+export function markDays(days: Map<string, QadhaEntry[]>): Map<string, DayMarks> {
+  return new Map(
+    [...days].map(([day, entries]) => [
+      day,
+      {
+        prayers: new Set(entries.flatMap((e) => (e.prayer ? [e.prayer] : []))),
+        fasting: entries.some((e) => e.obligation === "fasting"),
+        count: entries.reduce((n, e) => n + Math.abs(e.amount), 0),
+      },
+    ])
+  )
 }

@@ -5,14 +5,19 @@
     "cancel": "Cancel",
     "delete": "Delete",
     "remove": "Remove",
-    "save": "Save",
     "saving": "Saving...",
     "loading": "Loading...",
     "or": "Or",
     "rightNow": "Right now",
     "updateAvailable": "A new version is available.",
     "reload": "Reload",
-    "undo": "Undo"
+    "undo": "Undo",
+    "syncRejected": "A log couldn't be saved: the server rejected it.",
+    "close": "Close",
+    "loadFailed": "This page couldn't load. Check your connection and try again.",
+    "notFound": "Page not found.",
+    "retry": "Try again",
+    "home": "Go to the home page"
   },
   "auth": {
     "title": "Qadha Tracker",
@@ -23,6 +28,7 @@
     "checkEmail": "Check your email for a magic link to sign in.",
     "continueGoogle": "Continue with Google",
     "privacy": "By continuing, you agree to our privacy policy.",
+    "failed": "Sign-in failed. Check your connection and try again.",
     "signingIn": "Signing in..."
   },
   "prayers": {
@@ -45,30 +51,29 @@
   },
   "log": {
     "title": "Daily Log",
-    "prayerLeft": "{{duration}} of prayer qadha left",
-    "fastingLeft": "{{duration}} of fasting qadha left",
     "adjustRemaining": "Adjust remaining",
     "pendingSync_one": "{{count}} log waiting to sync",
     "pendingSync_other": "{{count}} logs waiting to sync",
-    "logByDay": "Log qadha by day",
-    "allPrayersPaidOff": "All prayer qadha paid off"
+    "logByDay": "Log by day",
+    "allPrayersPaidOff": "All prayer qadha paid off",
+    "left": "{{duration}} left",
+    "doneToday_one": "{{count}} qadha today",
+    "doneToday_other": "{{count}} qadha today"
   },
   "prayerCard": {
-    "remaining": "{{duration}} remaining",
     "allPaidOff": "All paid off",
     "today": "Today",
-    "undoTitle": "Undo today's log",
-    "qadha": "+Qadha",
-    "pickDate": "Pick a date",
     "yesterday": "Yesterday",
     "loggedAfter": "{{prayer}} logged · after {{anchor}}",
-    "todayCount": "Today ×{{count}}"
+    "log": "Log a {{prayer}} qadha",
+    "undoOne": "Undo one {{prayer}} from today",
+    "pickDateFor": "Pick a date for {{prayer}}"
   },
   "fastingCard": {
     "label": "Fasting",
     "done": "Done 🌙",
     "daysRemaining": "{{count}} days remaining",
-    "log1Fast": "Log 1 Fast",
+    "log1Fast": "Log 1 fast",
     "whenFast": "When did you fast this qadha?",
     "orChooseDateTime": "or choose date & time",
     "time": "Time",
@@ -85,7 +90,8 @@
     "fasting": "Fasting",
     "daysRemaining": "Days remaining",
     "saveAdjustments": "Save adjustments",
-    "days": "days"
+    "days": "days",
+    "saved": "Remaining adjusted."
   },
   "history": {
     "title": "History",
@@ -105,7 +111,9 @@
     "deleteEntry": "Delete entry",
     "deleteConfirm": "Delete this entry?",
     "deleteDescription": "Remaining count adjusts accordingly. Cannot be undone.",
-    "afterAnchor": "after {{anchor}}"
+    "afterAnchor": "after {{anchor}}",
+    "empty": "Nothing logged yet.",
+    "deleteFailed": "Failed to delete the entry."
   },
   "settings": {
     "title": "Settings",
@@ -202,7 +210,6 @@
       "unitMonths": "months",
       "unitDays": "days",
       "howMany": "How many {{unit}} of prayers did you miss?",
-      "prayersUnit": "prayers",
       "prayersAcross": "prayers across all 5"
     },
     "fasting": {
@@ -249,7 +256,8 @@
   },
   "calendar": {
     "hasQadha": "{{count}} qadha done",
-    "empty": "No qadha on this day.",
-    "viewHistory": "View history"
+    "viewHistory": "View history",
+    "previous": "Previous month",
+    "next": "Next month"
   }
 }

@@ -1,137 +1,117 @@
-import { useState, useEffect } from "react"
-import { useTranslation } from "react-i18next"
+import { createSignal, For } from "solid-js"
+import { toast } from "solid-sonner"
 import { Button } from "~/components/ui/button"
-import { Input } from "~/components/ui/input"
-import { Label } from "~/components/ui/label"
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from "~/components/ui/sheet"
-import { Separator } from "~/components/ui/separator"
-import { toast } from "sonner"
+import { Field, Input } from "~/components/ui/field"
+import { Sheet } from "~/components/ui/sheet"
+import { t } from "~/lib/i18n"
 import { adjustFasting, adjustPrayers } from "~/lib/log-actions"
-import { PRAYERS } from "~/lib/queries/use-remaining"
-import type { Prayer } from "~/lib/queries/use-remaining"
+import { PRAYERS, type Prayer, type PrayerRemaining } from "~/lib/queries/use-remaining"
 
-interface PrayerRow { prayer: Prayer; displayRemaining: number }
-
-interface AdjustSheetProps {
-  open: boolean
-  onOpenChange: (v: boolean) => void
-  prayerRows: PrayerRow[]
-  fastingRemaining: number
+interface Counts {
+  prayers: PrayerRemaining[]
+  fasting: number
 }
 
-export function AdjustSheet({ open, onOpenChange, prayerRows, fastingRemaining }: AdjustSheetProps) {
-  const { t } = useTranslation()
-  const [prayerValues, setPrayerValues] = useState<Record<Prayer, string>>({
-    subuh: "", zuhur: "", asar: "", maghrib: "", isya: "",
-  })
-  const [fastingValue, setFastingValue] = useState("")
-  const [addDays, setAddDays] = useState("")
+export function AdjustSheet(props: Counts & { open: boolean; onOpenChange: (open: boolean) => void }) {
+  return (
+    <Sheet open={props.open} onOpenChange={props.onOpenChange} title={t("adjust.title")}>
+      <AdjustForm prayers={props.prayers} fasting={props.fasting} onDone={() => props.onOpenChange(false)} />
+    </Sheet>
+  )
+}
 
-  useEffect(() => {
-    if (open) {
-      const vals = {} as Record<Prayer, string>
-      for (const row of prayerRows) vals[row.prayer] = String(row.displayRemaining)
-      setPrayerValues(vals)
-      setFastingValue(String(fastingRemaining))
-      setAddDays("")
-    }
-  }, [open, prayerRows, fastingRemaining])
+function AdjustForm(props: Counts & { onDone: () => void }) {
+  const current = (prayer: Prayer) => props.prayers.find((r) => r.prayer === prayer)?.displayRemaining ?? 0
+  // Filled in again when the counts change, for example after adding days below.
+  const [exact, setExact] = createSignal(
+    () => Object.fromEntries(PRAYERS.map((p) => [p, String(current(p))])) as Record<Prayer, string>
+  )
+  const [fasting, setFasting] = createSignal(() => String(props.fasting))
+  const [addDays, setAddDays] = createSignal("")
 
-  const handleAddDays = () => {
-    const days = Math.max(0, Number(addDays) || 0)
-    if (days === 0) return
-    adjustPrayers(PRAYERS.map((prayer) => ({ prayer, delta: days })))
-    toast.success("Remaining adjusted.")
+  const add = () => {
+    adjustPrayers(PRAYERS.map((prayer) => ({ prayer, delta: Number(addDays()) })))
+    toast.success(t("adjust.saved"))
     setAddDays("")
   }
 
-  const handleSave = () => {
-    const prayerAdjustments = PRAYERS
-      .map((p) => ({
-        prayer: p,
-        delta: (Number(prayerValues[p]) || 0) - (prayerRows.find((r) => r.prayer === p)?.displayRemaining ?? 0),
-      }))
-      .filter((a) => a.delta !== 0)
-
-    const fastingDelta = (Number(fastingValue) || 0) - fastingRemaining
-
-    if (prayerAdjustments.length > 0 || fastingDelta !== 0) {
-      adjustPrayers(prayerAdjustments)
+  const save = () => {
+    const changes = PRAYERS.map((prayer) => ({ prayer, delta: (Number(exact()[prayer]) || 0) - current(prayer) }))
+    const fastingDelta = (Number(fasting()) || 0) - props.fasting
+    if (fastingDelta !== 0 || changes.some((c) => c.delta !== 0)) {
+      adjustPrayers(changes)
       adjustFasting(fastingDelta)
-      toast.success("Remaining adjusted.")
+      toast.success(t("adjust.saved"))
     }
-    onOpenChange(false)
+    props.onDone()
   }
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="bottom">
-        <SheetHeader>
-          <SheetTitle>{t("adjust.title")}</SheetTitle>
-        </SheetHeader>
-        <div className="py-4 space-y-4 px-4">
-          <p className="text-xs text-muted-foreground">
-            {t("adjust.desc")}
-          </p>
+    <>
+      <p class="text-sm text-muted-foreground">{t("adjust.desc")}</p>
 
-          <div className="space-y-2">
-            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">{t("adjust.addToAll")}</p>
-            <div className="flex items-center gap-2">
+      <section class="space-y-2">
+        <Field label={t("adjust.addToAll")}>
+          {(id) => (
+            <div class="flex items-center gap-3">
               <Input
+                id={id}
                 type="number"
                 min={0}
-                value={addDays}
-                onChange={(e) => setAddDays(e.target.value)}
+                value={addDays()}
+                onInput={(e) => setAddDays(e.currentTarget.value)}
                 placeholder="0"
-                className="w-28"
+                class="w-28"
               />
-              <span className="text-sm text-muted-foreground">{t("adjust.days")}</span>
-              <Button size="sm" onClick={handleAddDays} disabled={!addDays || Number(addDays) <= 0}>
+              <span class="text-sm">{t("adjust.days")}</span>
+              <Button variant="secondary" onClick={add} disabled={!(Number(addDays()) > 0)}>
                 {t("adjust.add")}
               </Button>
             </div>
-            <p className="text-xs text-muted-foreground">{t("adjust.addToAllDesc")}</p>
-          </div>
+          )}
+        </Field>
+        <p class="text-sm text-muted-foreground">{t("adjust.addToAllDesc")}</p>
+      </section>
 
-          <Separator />
-
-          <div className="space-y-3">
-            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">{t("adjust.setExact")}</p>
-            {PRAYERS.map((p) => (
-              <div key={p} className="flex items-center gap-3">
-                <Label className="w-36 text-sm shrink-0">{t(`prayers.${p}`)}</Label>
+      <section class="space-y-2 border-t border-border pt-4">
+        <h3 class="font-bold">{t("adjust.setExact")}</h3>
+        <For each={PRAYERS}>
+          {(prayer) => (
+            <Field inline label={t(`prayers.${prayer}`)}>
+              {(id) => (
                 <Input
+                  id={id}
                   type="number"
                   min={0}
-                  value={prayerValues[p]}
-                  onChange={(e) => setPrayerValues((prev) => ({ ...prev, [p]: e.target.value }))}
-                  className="w-28"
+                  value={exact()[prayer]}
+                  onInput={(e) => setExact({ ...exact(), [prayer]: e.currentTarget.value })}
+                  class="w-28"
                 />
-              </div>
-            ))}
-          </div>
+              )}
+            </Field>
+          )}
+        </For>
+      </section>
 
-          <Separator />
+      <section class="space-y-2 border-t border-border pt-4">
+        <h3 class="font-bold">{t("adjust.fasting")}</h3>
+        <Field inline label={t("adjust.daysRemaining")}>
+          {(id) => (
+            <Input
+              id={id}
+              type="number"
+              min={0}
+              value={fasting()}
+              onInput={(e) => setFasting(e.currentTarget.value)}
+              class="w-28"
+            />
+          )}
+        </Field>
+      </section>
 
-          <div className="space-y-2">
-            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">{t("adjust.fasting")}</p>
-            <div className="flex items-center gap-3">
-              <Label className="w-36 text-sm shrink-0">{t("adjust.daysRemaining")}</Label>
-              <Input
-                type="number"
-                min={0}
-                value={fastingValue}
-                onChange={(e) => setFastingValue(e.target.value)}
-                className="w-28"
-              />
-            </div>
-          </div>
-
-          <Button className="w-full" onClick={handleSave}>
-            {t("adjust.saveAdjustments")}
-          </Button>
-        </div>
-      </SheetContent>
-    </Sheet>
+      <Button class="w-full" onClick={save}>
+        {t("adjust.saveAdjustments")}
+      </Button>
+    </>
   )
 }
