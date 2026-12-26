@@ -1,5 +1,6 @@
 import { onSettled } from "solid-js"
 import { useNavigate } from "@solidjs/router"
+import { AuthScreen } from "~/components/auth/AuthScreen"
 import { locale, t } from "~/lib/i18n"
 import { getSupabase } from "~/lib/supabase"
 
@@ -12,7 +13,9 @@ async function resolvePostAuth(userId: string) {
     .single()
 
   if (!profile) {
-    await supabase.from("profiles").insert({ user_id: userId, locale: locale(), timezone: "Asia/Jakarta" })
+    await supabase
+      .from("profiles")
+      .insert({ user_id: userId, locale: locale(), timezone: "Asia/Jakarta" })
     return "/onboarding/basics"
   }
   return profile.onboarded_at ? "/" : "/onboarding/basics"
@@ -35,7 +38,9 @@ export default function Callback() {
 
       if (code) {
         // PKCE flow (Google OAuth)
-        supabase.auth.exchangeCodeForSession(code).then(({ data, error }) => finish(error ? undefined : data.user?.id))
+        supabase.auth
+          .exchangeCodeForSession(code)
+          .then(({ data, error }) => finish(error ? undefined : data.user?.id))
         return
       }
 
@@ -65,8 +70,10 @@ export default function Callback() {
   })
 
   return (
-    <div class="flex min-h-screen items-center justify-center">
-      <p class="text-muted-foreground">{t("auth.signingIn")}</p>
-    </div>
+    <AuthScreen>
+      <p role="status" class="pt-4 text-center text-lg font-semibold">
+        {t("auth.signingIn")}
+      </p>
+    </AuthScreen>
   )
 }
