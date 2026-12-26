@@ -1,0 +1,88 @@
+{
+  "storage": {
+    "i18nextLng": "id",
+    "qadha:outbox": "[{\"id\":\"7e16f697-107e-4ab7-8107-02ba7ef3ce48\",\"uid\":\"00000000-0000-4000-8000-000000000001\",\"kind\":\"insert\",\"table\":\"prayer_ledger\",\"rows\":[{\"id\":\"08ea74d8-26f8-45bb-81ec-f5c82a65cbc8\",\"user_id\":\"00000000-0000-4000-8000-000000000001\",\"prayer\":\"subuh\",\"anchor\":\"maghrib\",\"entry_type\":\"qadha\",\"amount\":-1,\"logged_at\":\"2026-03-12T11:30:00.000Z\"}]},{\"id\":\"9d8bbd63-e7de-4175-9aaf-dd9f0390a9a7\",\"uid\":\"00000000-0000-4000-8000-000000000001\",\"kind\":\"insert\",\"table\":\"prayer_ledger\",\"rows\":[{\"id\":\"458420d1-d74f-4036-8b08-426d0feb75f3\",\"user_id\":\"00000000-0000-4000-8000-000000000001\",\"prayer\":\"subuh\",\"anchor\":\"maghrib\",\"entry_type\":\"qadha\",\"amount\":-1,\"logged_at\":\"2026-03-12T11:30:00.000Z\"}]},{\"id\":\"1f938768-9ca0-40be-9186-d3df196db830\",\"uid\":\"00000000-0000-4000-8000-000000000001\",\"kind\":\"undo\",\"prayer\":\"asar\",\"dateKey\":\"2026-03-12\"},{\"id\":\"eab29da8-b207-49ff-89c8-1a7f3b411765\",\"uid\":\"00000000-0000-4000-8000-000000000001\",\"kind\":\"insert\",\"table\":\"fasting_ledger\",\"rows\":[{\"id\":\"08b1855c-a06f-426b-afb3-a8584497c31c\",\"user_id\":\"00000000-0000-4000-8000-000000000001\",\"entry_type\":\"qadha\",\"amount\":-1,\"logged_at\":\"2026-03-12T11:30:00.000Z\"}]}]",
+    "qadha:cache:prayer-today": "{\"dateKey\":\"2026-03-12\",\"entries\":[{\"prayer\":\"asar\",\"anchor\":\"maghrib\"}]}",
+    "qadha:cache:fasting-remaining": "{\"remaining\":5,\"displayRemaining\":5}",
+    "qadha_name": "Budi",
+    "qadha:cache:prayer-remaining": "[{\"prayer\":\"subuh\",\"remaining\":10,\"displayRemaining\":10},{\"prayer\":\"zuhur\",\"remaining\":10,\"displayRemaining\":10},{\"prayer\":\"asar\",\"remaining\":9,\"displayRemaining\":9},{\"prayer\":\"maghrib\",\"remaining\":10,\"displayRemaining\":10},{\"prayer\":\"isya\",\"remaining\":10,\"displayRemaining\":10}]",
+    "sb-stub-auth-token": "{\"access_token\":\"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIwMDAwMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDEiLCJleHAiOjQxMDI0NDQ4MDAsInJvbGUiOiJhdXRoZW50aWNhdGVkIn0.signature\",\"refresh_token\":\"refresh\",\"token_type\":\"bearer\",\"expires_in\":3600,\"expires_at\":4102444800,\"user\":{\"id\":\"00000000-0000-4000-8000-000000000001\",\"email\":\"test@example.com\",\"aud\":\"authenticated\",\"app_metadata\":{},\"user_metadata\":{},\"created_at\":\"2026-01-01T00:00:00Z\"}}",
+    "qadha:onboarded:00000000-0000-4000-8000-000000000001": "2026-01-01T00:00:00Z"
+  },
+  "server": {
+    "profiles": [
+      {
+        "user_id": "00000000-0000-4000-8000-000000000001",
+        "locale": "id",
+        "timezone": "Asia/Jakarta",
+        "onboarded_at": "2026-01-01T00:00:00Z"
+      }
+    ],
+    "prayer_ledger": [
+      {
+        "id": "b7c9bf87-b92f-4d4f-99fe-c5d65b7d9f7d",
+        "user_id": "00000000-0000-4000-8000-000000000001",
+        "anchor": null,
+        "prayer": "subuh",
+        "entry_type": "baseline",
+        "amount": 10,
+        "logged_at": "2026-01-01T00:00:00Z"
+      },
+      {
+        "id": "1a5e2dad-3798-413b-af4a-ab084b0af920",
+        "user_id": "00000000-0000-4000-8000-000000000001",
+        "anchor": null,
+        "prayer": "zuhur",
+        "entry_type": "baseline",
+        "amount": 10,
+        "logged_at": "2026-01-01T00:00:00Z"
+      },
+      {
+        "id": "9aab7b77-a2e6-42f1-be30-2fb2b395aff1",
+        "user_id": "00000000-0000-4000-8000-000000000001",
+        "anchor": null,
+        "prayer": "asar",
+        "entry_type": "baseline",
+        "amount": 10,
+        "logged_at": "2026-01-01T00:00:00Z"
+      },
+      {
+        "id": "ee20932b-dd58-4a52-8a16-5c0a015ca5bb",
+        "user_id": "00000000-0000-4000-8000-000000000001",
+        "anchor": null,
+        "prayer": "maghrib",
+        "entry_type": "baseline",
+        "amount": 10,
+        "logged_at": "2026-01-01T00:00:00Z"
+      },
+      {
+        "id": "b109b842-978f-4f6d-bb39-95c826847bce",
+        "user_id": "00000000-0000-4000-8000-000000000001",
+        "anchor": null,
+        "prayer": "isya",
+        "entry_type": "baseline",
+        "amount": 10,
+        "logged_at": "2026-01-01T00:00:00Z"
+      },
+      {
+        "id": "f724f0cc-7b22-4d16-aed9-3b8753092eec",
+        "logged_at": "2026-03-12T11:30:00.000Z",
+        "user_id": "00000000-0000-4000-8000-000000000001",
+        "prayer": "asar",
+        "anchor": "maghrib",
+        "entry_type": "qadha",
+        "amount": -1
+      }
+    ],
+    "fasting_ledger": [
+      {
+        "id": "4d7c048e-0eb0-4f90-80cb-5755ecce53ae",
+        "user_id": "00000000-0000-4000-8000-000000000001",
+        "fasted_on": null,
+        "entry_type": "baseline",
+        "amount": 5,
+        "logged_at": "2026-01-01T00:00:00Z"
+      }
+    ]
+  }
+}
