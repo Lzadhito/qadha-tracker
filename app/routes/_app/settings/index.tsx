@@ -1,7 +1,6 @@
 import { lazy, Suspense, useState, useEffect } from "react"
 import { Link, useNavigate } from "react-router"
 import { useTranslation } from "react-i18next"
-import { useTheme } from "next-themes"
 import { requireOnboarded } from "~/lib/guards"
 import { signOut } from "~/lib/auth"
 import { getSupabase } from "~/lib/supabase"
@@ -11,7 +10,6 @@ import { Button } from "~/components/ui/button"
 import { Input } from "~/components/ui/input"
 import { Label } from "~/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "~/components/ui/select"
-import { Switch } from "~/components/ui/switch"
 import { Separator } from "~/components/ui/separator"
 import { Skeleton } from "~/components/ui/skeleton"
 import { ChevronRight } from "lucide-react"
@@ -47,7 +45,6 @@ const TIMEZONES = [
 export default function Settings() {
   const navigate = useNavigate()
   const { t } = useTranslation()
-  const { resolvedTheme, setTheme } = useTheme()
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [displayName, setDisplayName] = useState("")
@@ -169,21 +166,6 @@ export default function Settings() {
 
       <Separator />
 
-      {/* Appearance */}
-      <div className="space-y-3">
-        <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">{t("settings.appearance")}</h2>
-        <div className="flex items-center justify-between">
-          <Label htmlFor="dark-mode">{t("settings.darkMode")}</Label>
-          <Switch
-            id="dark-mode"
-            checked={resolvedTheme === "dark"}
-            onCheckedChange={(checked) => setTheme(checked ? "dark" : "light")}
-          />
-        </div>
-      </div>
-
-      <Separator />
-
       {/* Nav links */}
       <div className="rounded-xl border border-border bg-card divide-y divide-border">
         <button
@@ -210,8 +192,8 @@ export default function Settings() {
       <Separator />
 
       <Button
-        variant="outline"
-        className="w-full text-destructive border-destructive/50 hover:bg-destructive/10"
+        variant="outline-destructive"
+        className="w-full"
         onClick={handleSignOut}
       >
         {t("settings.signOut")}
