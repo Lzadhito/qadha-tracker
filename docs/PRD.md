@@ -178,7 +178,7 @@ Views (prayer_remaining, fasting_remaining) inherit RLS from underlying tables.
 /settings/data            → export, delete account
 /auth/sign-in
 /auth/sign-up
-/auth/callback            → handles magic link + OAuth redirects
+/auth/callback            → handles the Google OAuth redirect
 Layouts
 
 Auth layout wraps /auth/*— minimal, no nav.
@@ -431,13 +431,12 @@ iOS: one-time tooltip with manual "Share → Add to Home Screen" instructions.
 
 1. Auth
 
-Primary: Magic link (email).
-Secondary: Google OAuth.
-Skip: Email + password.
+Google OAuth only.
+Skip: Magic link (email), email + password.
 
-Supabase native handling. Configure redirect URLs and email templates.
+Supabase native handling. Configure redirect URLs.
 Auth callback
-/auth/callback handles both magic link and OAuth. On success, check if profile exists; if not, create with defaults and redirect to onboarding.
+/auth/callback handles the OAuth redirect. On success, check if profile exists; if not, create with defaults and redirect to onboarding.
 
 1. UI/UX guidelines
 Tone
@@ -486,7 +485,7 @@ Use date-fns (tree-shakeable), not Moment.
 1. MVP scope
 P0 — ship to yourself first
 
-Auth (magic link + Google OAuth)
+Auth (Google OAuth)
 Profile creation
 Onboarding wizard (steps 1–6)
 Prayer + fasting phase tables, baseline generation
@@ -596,7 +595,7 @@ Not a fiqh authority. Reasonable defaults; users consult their own scholar.
 
 Scaffold project (Vite + React + React Router + Tailwind + TanStack Query + Supabase).
 Set up Supabase project; run migrations from Section 20.
-Configure Auth (magic link + Google OAuth); set redirect URLs.
+Configure Auth (Google OAuth); set redirect URLs.
 Build auth flow.
 Build app layout shell (bottom nav mobile, side nav desktop, route protection).
 Build onboarding wizard end-to-end.
