@@ -185,7 +185,7 @@ test("home fits a small screen with targets large enough to tap", async ({ app, 
           const box = target.getBoundingClientRect()
           const x = box.x + box.width / 2
           const y = box.y + box.height / 2
-          const points = [[x - 21, y], [x + 21, y], [x, y - 21], [x, y + 21]]
+          const points = [[x - 21.9, y], [x + 21.9, y], [x, y - 21.9], [x, y + 21.9]]
           return !points.every(([px, py]) => target.contains(document.elementFromPoint(px, py)))
         })
         .map((target) => target.getAttribute("aria-label") ?? target.textContent)
