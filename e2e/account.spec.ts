@@ -73,7 +73,7 @@ test("exports the data as JSON", async ({ app, page }) => {
   const download = page.waitForEvent("download")
   await app.button("data.export").click()
   const file = await download
-  expect(file.suggestedFilename()).toBe("qadha-tracker-export-2026-03-12.json")
+  expect(file.suggestedFilename()).toBe("istiqamah-export-2026-03-12.json")
   const data = JSON.parse(await readFile(await file.path(), "utf8"))
   expect(data.prayer_ledger).toHaveLength(5)
   expect(data.fasting_ledger).toHaveLength(1)

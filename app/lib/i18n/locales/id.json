@@ -20,8 +20,8 @@
     "home": "Ke halaman utama"
   },
   "auth": {
-    "title": "Qadha Tracker",
-    "subtitle": "Catat perjalanan qadha-mu",
+    "title": "Istiqamah",
+    "subtitle": "Cicil qadha-mu, sedikit demi sedikit",
     "email": "Email",
     "emailPlaceholder": "kamu@contoh.com",
     "sendMagicLink": "Kirim magic link",
@@ -148,7 +148,7 @@
     "p1": "Kami menyimpan jumlah shalat dan puasa yang masih kamu hutang, tanggal kamu mencatat, dan profil dasarmu. Tidak lebih.",
     "p2": "Kami tidak bertanya kenapa shalat atau puasa terlewat. Tidak ada catatan. Tidak ada pelacakan. Itu urusanmu dengan Allah.",
     "p3": "Data kamu terenkripsi dan hanya kamu yang bisa membacanya. Kamu bisa mengekspor atau menghapus akun kapan saja dari Pengaturan → Data.",
-    "version": "Qadha Tracker v0.1.0",
+    "version": "Istiqamah v0.1.0",
     "disclaimer": "Bukan otoritas fiqh. Konsultasikan dengan ustadz atau ulamamu."
   },
   "phase": {

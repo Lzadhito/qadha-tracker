@@ -36,7 +36,7 @@ export default function SignIn() {
     <main>
       <header class="bg-secondary">
         <div class="mx-auto max-w-lg px-5 pt-14 pb-8">
-          <img src="/sujud.svg" class="size-12" alt="" />
+          <img src="/logo.svg" class="size-12" alt="" />
           <h1 class="mt-3 text-[38px] leading-none font-bold tracking-tight">{t("auth.title")}</h1>
           <p class="mt-2">{t("auth.subtitle")}</p>
         </div>
