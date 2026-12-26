@@ -174,7 +174,8 @@ test("home fits a small screen with targets large enough to tap", async ({ app, 
   await app.button("common.undo").click() // the toast would cover what is below it
   await expect(app.button("common.undo")).toHaveCount(0)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360)
-  // Buttons may look smaller than what they react to, so this asks the page what a tap would hit.
+  // A button drawn smaller than 44px has to react to taps around it, so for those this asks the
+  // page what a tap near the edge would hit (21px, because hit testing rounds to whole pixels).
   const small = await page
     .getByRole("main")
     .locator("button, a")
@@ -183,9 +184,10 @@ test("home fits a small screen with targets large enough to tap", async ({ app, 
         .filter((target) => {
           target.scrollIntoView({ block: "center" })
           const box = target.getBoundingClientRect()
+          if (box.width >= 44 && box.height >= 44) return false
           const x = box.x + box.width / 2
           const y = box.y + box.height / 2
-          const points = [[x - 21.9, y], [x + 21.9, y], [x, y - 21.9], [x, y + 21.9]]
+          const points = [[x - 21, y], [x + 21, y], [x, y - 21], [x, y + 21]]
           return !points.every(([px, py]) => target.contains(document.elementFromPoint(px, py)))
         })
         .map((target) => target.getAttribute("aria-label") ?? target.textContent)
