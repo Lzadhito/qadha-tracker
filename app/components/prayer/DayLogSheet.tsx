@@ -139,7 +139,7 @@ export function DayLogSheet({ open, onOpenChange, todayDone, prayer: only }: Day
                       aria-pressed={selected.has(cell)}
                       aria-label={t("dayLog.cell", { prayer: t(`prayers.${prayer}`), anchor: t(`prayers.${anchor}`) })}
                       disabled={loading || done}
-                      className="h-9 px-0"
+                      className="h-9 px-0 after:hidden"
                       onClick={() => toggle(cell)}
                     >
                       {(done || selected.has(cell)) && <Check className="h-3.5 w-3.5" />}
