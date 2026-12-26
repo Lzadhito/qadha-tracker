@@ -8,7 +8,6 @@ import {
   isRouteErrorResponse,
 } from "react-router"
 import { QueryClientProvider } from "@tanstack/react-query"
-import { ThemeProvider } from "next-themes"
 import { useTranslation } from "react-i18next"
 import { Skeleton } from "~/components/ui/skeleton"
 import i18n from "~/lib/i18n"
@@ -59,19 +58,17 @@ export function Layout({ children }: { children: React.ReactNode }) {
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <meta name="theme-color" content="#2d5a3d" />
+        <meta name="theme-color" content="#d3f1d6" />
         <link rel="manifest" href="/manifest.webmanifest" />
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
         <Meta />
         <Links />
       </head>
       <body>
-        <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
-          <QueryClientProvider client={queryClient}>
-            {children}
-            <DeferredToaster />
-          </QueryClientProvider>
-        </ThemeProvider>
+        <QueryClientProvider client={queryClient}>
+          {children}
+          <DeferredToaster />
+        </QueryClientProvider>
         <ScrollRestoration />
         <Scripts />
       </body>
