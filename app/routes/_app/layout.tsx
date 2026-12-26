@@ -1,10 +1,13 @@
 import { useEffect } from "react"
-import { Outlet, useNavigate } from "react-router"
+import { Outlet, useLocation, useNavigate } from "react-router"
+import { BottomNav, TAB_PATHS } from "~/components/BottomNav"
 import { getSupabase, readStoredSession } from "~/lib/supabase"
 import { startOutboxSync } from "~/lib/sync"
 
 export default function AppLayout() {
   const navigate = useNavigate()
+  // Settings and History are drill-downs with their own back button, so only the tabs show the bar.
+  const showNav = TAB_PATHS.includes(useLocation().pathname.replace(/\/$/, ""))
 
   // Guards let a stored-but-expired session through without waiting for the refresh; if the
   // refresh really ends the session, bounce to sign-in. Supabase being unreachable also reports
@@ -36,8 +39,17 @@ export default function AppLayout() {
   }, [navigate])
 
   return (
-    <main className="min-h-screen">
-      <Outlet />
-    </main>
+    <>
+      <main
+        className={
+          showNav
+            ? "min-h-screen pb-[calc(4rem+env(safe-area-inset-bottom))]"
+            : "min-h-screen"
+        }
+      >
+        <Outlet />
+      </main>
+      {showNav && <BottomNav />}
+    </>
   )
 }

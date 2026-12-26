@@ -41,7 +41,10 @@
     "day_other": "{{count}} days"
   },
   "nav": {
-    "settings": "Settings"
+    "settings": "Settings",
+    "qadha": "Qadha",
+    "habits": "Habits",
+    "main": "Main navigation"
   },
   "log": {
     "title": "Daily Log",
@@ -134,7 +137,8 @@
     "deleteConfirm": "Delete account?",
     "deleteDescription": "This permanently deletes your account and all data — prayers, fasts, profile. This cannot be undone.",
     "deleteEverything": "Delete everything",
-    "deleting": "Deleting..."
+    "deleting": "Deleting...",
+    "introHabits": "Habit data, including addiction-free days, is stored only on this device and never sent to the server. Clearing your browser data deletes it too, so export it first if you need it."
   },
   "about": {
     "title": "About",
@@ -253,5 +257,53 @@
     "hasQadha": "{{count}} qadha done",
     "empty": "No qadha on this day.",
     "viewHistory": "View history"
+  },
+  "habits": {
+    "title": "Habit Tracker",
+    "onDevice": "Stored only on this device.",
+    "streak_one": "{{count}} day streak",
+    "streak_other": "{{count}} day streak",
+    "doneOf": "{{done}} of {{total}} habits done",
+    "pages": "pages",
+    "pagesOf": "{{habit}}: number of pages",
+    "lessPages": "{{habit}}: fewer pages",
+    "morePages": "{{habit}}: more pages",
+    "remove": "Remove {{name}}",
+    "removed": "{{name}} removed",
+    "saveFailed": "Couldn't save on this device. Browser storage may be full.",
+    "addiction": {
+      "title": "Addiction-free",
+      "empty": "Count the days you've been free from a habit you want to quit.",
+      "add": "Add an addiction",
+      "name": "What you're quitting",
+      "namePlaceholder": "e.g. smoking",
+      "since": "Free since",
+      "relapse": "Relapsed",
+      "restarted": "{{name}}: the count starts again from 0. Keep going!",
+      "best": "Longest {{duration}}"
+    },
+    "prayer": {
+      "title": "Prayers on time"
+    },
+    "quran": {
+      "title": "Read Quran"
+    },
+    "book": {
+      "title": "Read a book"
+    },
+    "house": {
+      "title": "Tidy the house",
+      "edit": "Edit rooms",
+      "done": "Done",
+      "add": "Add",
+      "roomName": "Room name",
+      "roomPlaceholder": "e.g. porch",
+      "rooms": {
+        "bedroom": "Bedroom",
+        "living": "Living room",
+        "kitchen": "Kitchen",
+        "bathroom": "Bathroom"
+      }
+    }
   }
 }

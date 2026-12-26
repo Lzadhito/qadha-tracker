@@ -5,6 +5,7 @@ import { requireOnboarded } from "~/lib/guards"
 import { getSupabase } from "~/lib/supabase"
 import { signOut } from "~/lib/auth"
 import { getLocalProfile } from "~/lib/local-profile"
+import { clearHabits, getHabits } from "~/lib/habits-store"
 import { Button } from "~/components/ui/button"
 import {
   AlertDialog,
@@ -47,6 +48,7 @@ export default function Data() {
         {
           exported_at: new Date().toISOString(),
           local_profile: getLocalProfile(),
+          habits: getHabits(),
           profile: profile.data,
           prayer_ledger: prayerLedger.data,
           fasting_ledger: fastingLedger.data,
@@ -74,6 +76,7 @@ export default function Data() {
       const supabase = await getSupabase()
       const { error } = await supabase.rpc("delete_account")
       if (error) throw error
+      clearHabits()
       await signOut()
       navigate("/auth/sign-in")
     } catch (err) {
@@ -101,6 +104,7 @@ export default function Data() {
         <p>{t("data.intro1")}</p>
         <p>{t("data.intro2")}</p>
         <p>{t("data.intro3")}</p>
+        <p>{t("data.introHabits")}</p>
       </div>
 
       <Button
