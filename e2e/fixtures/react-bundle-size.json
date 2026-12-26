@@ -1,0 +1,11 @@
+{
+  "homeScreen": {
+    "files": 49,
+    "bytes": 865671,
+    "gzip": 273074
+  },
+  "preloadedByIndexHtml": {
+    "files": 13,
+    "gzip": 148064
+  }
+}

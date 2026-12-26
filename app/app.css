@@ -1,6 +1,5 @@
 @import "tailwindcss";
 @import "tw-animate-css";
-@import "shadcn/tailwind.css";
 @import "@fontsource-variable/familjen-grotesk";
 
 /* Light only. Nothing sets .dark; this keeps the shadcn dark: classes from following the OS setting. */

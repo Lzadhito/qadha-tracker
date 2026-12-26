@@ -18,25 +18,26 @@ A web app for Muslims to track and manage missed (*qadha*) prayers and Ramadan f
 
 | Layer | Library |
 |---|---|
-| Framework | React Router v7 (SSR + client loaders) |
+| Framework | React Router v7 (SPA mode) |
 | UI | Tailwind CSS v4, shadcn/ui, Radix UI |
 | Auth + DB | Supabase (Postgres) |
 | State | TanStack Query v5 |
-| Forms | React Hook Form + Zod |
 | i18n | i18next |
 | Testing | Vitest |
+| Tooling | Bun, Vite |
 
 ## Getting Started
 
 ### Prerequisites
 
-- Node.js 20+
+- [Bun](https://bun.sh) 1.4+ (package manager and script runner)
+- Node.js 22.12+ (Vite and the test runners run on it)
 - A [Supabase](https://supabase.com) project
 
 ### Setup
 
 ```bash
-npm install
+bun install
 ```
 
 Create `.env` (or `.env.local`):
@@ -49,30 +50,37 @@ VITE_SUPABASE_ANON_KEY=<anon-key>
 ### Run
 
 ```bash
-npm run dev
+bun run dev
 ```
 
 ### Build
 
 ```bash
-npm run build
-npm start
+bun run build
+bun run start     # http://localhost:4173, same routing as Netlify
 ```
 
 ### Test
 
 ```bash
-npm test
+bun run test      # not `bun test`, which is Bun's own runner
+```
+
+Browser tests run the production build in Chromium, in Indonesian and English, with Supabase stubbed:
+
+```bash
+bunx playwright install chromium   # once
+bun run test:e2e
 ```
 
 ### Test the PWA locally
 
-The service worker only exists in production builds (it is off in `npm run dev`), and the app
+The service worker only exists in production builds (it is off in `bun run dev`), and the app
 needs its Supabase env vars at build time.
 
 ```bash
-npm run build
-npx serve -s build/client -l 4173   # -s = SPA fallback, like Netlify's /* rewrite
+bun run build
+bun run start
 ```
 
 Open http://localhost:4173, let it load once, then in DevTools > Application check

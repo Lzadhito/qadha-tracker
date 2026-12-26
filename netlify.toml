@@ -1,6 +1,10 @@
 [build]
-  command = "npm run build"
+  command = "bun run build"
   publish = "build/client"
+
+[build.environment]
+  BUN_VERSION = "1.4.5"
+  NODE_VERSION = "22"
 
 [[redirects]]
   from = "/*"
