@@ -1,4 +1,4 @@
-# Qadha Tracker
+# Istiqamah
 
 A web app for Muslims to track and manage missed (*qadha*) prayers and Ramadan fasts.
 

@@ -20,8 +20,8 @@
     "home": "Go to the home page"
   },
   "auth": {
-    "title": "Qadha Tracker",
-    "subtitle": "Track your qadha journey",
+    "title": "Istiqamah",
+    "subtitle": "Make up your qadha, little by little",
     "email": "Email",
     "emailPlaceholder": "you@example.com",
     "sendMagicLink": "Send magic link",
@@ -148,7 +148,7 @@
     "p1": "We store the count of prayers and fasts you owe, the dates you logged actions, and your basic profile. Nothing else.",
     "p2": "We do not ask why a prayer or fast was missed. We do not store notes. We do not track patterns. That is between you and Allah.",
     "p3": "Your data is encrypted at rest and only you can read it. You can export it or delete your account at any time from Settings → Data.",
-    "version": "Qadha Tracker v0.1.0",
+    "version": "Istiqamah v0.1.0",
     "disclaimer": "Not a fiqh authority. Consult your own scholar for rulings."
   },
   "phase": {

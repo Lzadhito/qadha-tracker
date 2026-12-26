@@ -17,8 +17,8 @@ export default defineConfig({
       injectRegister: false,
       manifest: {
         id: "/",
-        name: "Qadha Tracker",
-        short_name: "Qadha",
+        name: "Istiqamah",
+        short_name: "Istiqamah",
         description: "Track your missed prayers and fasts",
         start_url: "/",
         scope: "/",
