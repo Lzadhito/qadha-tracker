@@ -72,6 +72,16 @@ All localStorage keys (`qadha:outbox`, `qadha:cache:*`, `qadha:onboarded:*`, `qa
 **10. The service worker setup gets simpler.**
 React Router wrote `index.html` after the Vite build, hence the `buildEnd` workaround. With a plain Vite app `index.html` is a normal entry, so the plugin sees every file and the workaround goes away. The manifest link, icons, theme colour and loading skeleton move into `index.html`.
 
+## What changed while building
+
+- **Query adapter.** Decision 5's fallback was used: `@tanstack/query-core` (stable) with `createQuery` and `createInfiniteQuery` in `app/lib/queries/create-query.ts`. The Solid 2 release candidate suspends a screen until its data arrives and keeps old UI on a key change, while here logging must work before any count is known.
+- **Native select and radio buttons** instead of Kobalte's: the phone's own picker, with keyboard and screen reader support included. `switch`, `card`, `separator` and `label` as separate components were not needed. Kobalte provides the sheet, alert dialog, tabs and calendar.
+- **Kobalte's calendar passed** (decision 6). Its day button always prints only the number, so the lines and moon are drawn beside the button in the same cell. Its `readOnly` mode marks days as disabled for screen readers, so the home calendar uses single selection with nothing selected.
+- **A failed onboarding check shows an error with a retry.** The React version sent an existing user on a new device through onboarding again when the profile could not be fetched, which could add the starting counts twice.
+- **Onboarding and the sign-in callback save the language in use.** They always saved English, so Settings later switched Indonesian users to English.
+- **Texts that were English only** are translated: the messages after adjusting counts, after a failed delete and when a log is refused by the server.
+- **Size of the home screen's JavaScript:** 273 KB in 49 files with React, 200 KB in 16 files with Solid (gzip). What `index.html` loads first went from 148 KB to 107 KB.
+
 ## Risks / Trade-offs
 
 - **Solid 2 has been stable only since November 2026, and Query for it is an RC** → pin exact versions, keep `bun.lock` committed, and upgrade in separate PRs.

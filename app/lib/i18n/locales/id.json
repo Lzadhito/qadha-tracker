@@ -5,14 +5,19 @@
     "cancel": "Batal",
     "delete": "Hapus",
     "remove": "Hapus",
-    "save": "Simpan",
     "saving": "Menyimpan...",
     "loading": "Memuat...",
     "or": "Atau",
     "rightNow": "Sekarang",
     "updateAvailable": "Versi baru tersedia.",
     "reload": "Muat ulang",
-    "undo": "Batalkan"
+    "undo": "Batalkan",
+    "syncRejected": "Satu catatan tidak bisa disimpan: ditolak server.",
+    "close": "Tutup",
+    "loadFailed": "Halaman tidak bisa dimuat. Periksa koneksimu, lalu coba lagi.",
+    "notFound": "Halaman tidak ditemukan.",
+    "retry": "Coba lagi",
+    "home": "Ke halaman utama"
   },
   "auth": {
     "title": "Qadha Tracker",
@@ -22,6 +27,7 @@
     "sendMagicLink": "Kirim magic link",
     "checkEmail": "Cek email kamu untuk link masuk.",
     "continueGoogle": "Lanjut dengan Google",
+    "failed": "Gagal masuk. Periksa koneksimu, lalu coba lagi.",
     "privacy": "Dengan melanjutkan, kamu menyetujui kebijakan privasi kami.",
     "signingIn": "Sedang masuk..."
   },
@@ -45,30 +51,29 @@
   },
   "log": {
     "title": "Catatan Harian",
-    "prayerLeft": "Sisa qadha shalat {{duration}}",
-    "fastingLeft": "Sisa qadha puasa {{duration}}",
     "adjustRemaining": "Sesuaikan sisa",
     "pendingSync_one": "{{count}} catatan menunggu sinkron",
     "pendingSync_other": "{{count}} catatan menunggu sinkron",
-    "logByDay": "Catat qadha per hari",
-    "allPrayersPaidOff": "Semua qadha shalat sudah lunas"
+    "logByDay": "Catat per hari",
+    "allPrayersPaidOff": "Semua qadha shalat sudah lunas",
+    "left": "{{duration}} lagi",
+    "doneToday_one": "{{count}} qadha hari ini",
+    "doneToday_other": "{{count}} qadha hari ini"
   },
   "prayerCard": {
-    "remaining": "{{duration}} tersisa",
     "allPaidOff": "Lunas semua",
     "today": "Hari ini",
-    "undoTitle": "Batalkan catatan hari ini",
-    "qadha": "+Qadha",
-    "pickDate": "Pilih tanggal",
     "yesterday": "Kemarin",
     "loggedAfter": "{{prayer}} tercatat · setelah {{anchor}}",
-    "todayCount": "Hari ini ×{{count}}"
+    "log": "Catat qadha {{prayer}}",
+    "undoOne": "Batalkan satu {{prayer}} hari ini",
+    "pickDateFor": "Pilih tanggal {{prayer}}"
   },
   "fastingCard": {
     "label": "Puasa",
     "done": "Selesai 🌙",
     "daysRemaining": "{{count}} hari tersisa",
-    "log1Fast": "Catat 1 Puasa",
+    "log1Fast": "Catat 1 puasa",
     "whenFast": "Kapan kamu puasa qadha ini?",
     "orChooseDateTime": "atau pilih tanggal & waktu",
     "time": "Waktu",
@@ -85,7 +90,8 @@
     "fasting": "Puasa",
     "daysRemaining": "Hari tersisa",
     "saveAdjustments": "Simpan koreksi",
-    "days": "hari"
+    "days": "hari",
+    "saved": "Sisa qadha disesuaikan."
   },
   "history": {
     "title": "Riwayat",
@@ -105,7 +111,9 @@
     "deleteEntry": "Hapus entri",
     "deleteConfirm": "Hapus entri ini?",
     "deleteDescription": "Jumlah tersisa akan menyesuaikan. Tidak bisa dibatalkan.",
-    "afterAnchor": "setelah {{anchor}}"
+    "afterAnchor": "setelah {{anchor}}",
+    "empty": "Belum ada catatan.",
+    "deleteFailed": "Gagal menghapus entri."
   },
   "settings": {
     "title": "Pengaturan",
@@ -202,7 +210,6 @@
       "unitMonths": "bulan",
       "unitDays": "hari",
       "howMany": "Berapa {{unit}} shalat yang kamu lewatkan?",
-      "prayersUnit": "shalat",
       "prayersAcross": "shalat untuk semua 5"
     },
     "fasting": {
@@ -249,7 +256,8 @@
   },
   "calendar": {
     "hasQadha": "{{count}} qadha",
-    "empty": "Tidak ada qadha di hari ini.",
-    "viewHistory": "Lihat riwayat"
+    "viewHistory": "Lihat riwayat",
+    "previous": "Bulan sebelumnya",
+    "next": "Bulan berikutnya"
   }
 }

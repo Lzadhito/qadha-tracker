@@ -1,40 +1,31 @@
-import { useTranslation } from "react-i18next"
+import { Show } from "solid-js"
+import { Moon } from "~/components/prayer/sky"
 import { Button } from "~/components/ui/button"
-import { Skeleton } from "~/components/ui/skeleton"
+import { Skeleton } from "~/components/ui/surface"
+import { t } from "~/lib/i18n"
 
-interface FastingCardProps {
-  // undefined while the first fetch is in flight: logging still works, only the count waits
+export function FastingCard(props: {
+  // undefined until the first answer: logging still works, only the count waits
   remaining: number | undefined
   onLog: () => void
-}
-
-export function FastingCard({ remaining, onLog }: FastingCardProps) {
-  const { t } = useTranslation()
-
-  if (remaining !== undefined && remaining <= 0) {
-    return (
-      <div className="flex items-center justify-between py-3 px-1">
-        <span className="font-medium text-sm">{t("fastingCard.label")}</span>
-        <span className="text-primary text-sm">{t("fastingCard.done")}</span>
-      </div>
-    )
-  }
-
+}) {
+  const paidOff = () => props.remaining !== undefined && props.remaining <= 0
   return (
-    <div className="py-3 px-1">
-      <div className="flex items-center justify-between mb-2">
-        <div>
-          <p className="font-medium text-sm">{t("fastingCard.label")}</p>
-          {remaining === undefined ? (
-            <Skeleton className="h-3 w-36 mt-1" />
-          ) : (
-            <p className="text-muted-foreground text-xs">{t("fastingCard.daysRemaining", { count: remaining })}</p>
-          )}
-        </div>
-        <Button size="sm" onClick={onLog} className="h-9 min-w-[90px]">
+    <section class="mx-5 flex min-h-[72px] items-center justify-between gap-3 border-b border-border">
+      <div>
+        <h2 class="text-xl font-bold">{t("fastingCard.label")}</h2>
+        <Show when={props.remaining !== undefined} fallback={<Skeleton class="mt-1 h-3.5 w-28" />}>
+          <p class="text-sm text-muted-foreground">
+            {paidOff() ? t("fastingCard.done") : t("fastingCard.daysRemaining", { count: props.remaining })}
+          </p>
+        </Show>
+      </div>
+      <Show when={!paidOff()}>
+        <Button variant="secondary" onClick={() => props.onLog()}>
+          <Moon class="size-[18px]" />
           {t("fastingCard.log1Fast")}
         </Button>
-      </div>
-    </div>
+      </Show>
+    </section>
   )
 }

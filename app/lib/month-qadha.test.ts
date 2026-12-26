@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest"
-import { countByDay, groupByDay, mergePendingQadha, qadhaDay, type QadhaEntry } from "./month-qadha"
+import { groupByDay, markDays, mergePendingQadha, qadhaDay, type QadhaEntry } from "./month-qadha"
 import type { Op } from "./outbox"
 
 const entry = (id: string, prayer: QadhaEntry["prayer"], logged_at: string): QadhaEntry => ({
@@ -53,22 +53,47 @@ describe("mergePendingQadha", () => {
   })
 })
 
-describe("countByDay", () => {
-  const fast = (id: string, day: string, amount: number): QadhaEntry => ({
-    id, obligation: "fasting", entry_type: "qadha", amount, logged_at: `${day}T05:00:00Z`, day,
+// The scenarios of "Marks show what was made up each day" in the qadha-calendar spec.
+describe("markDays", () => {
+  const fast = (id: string, day: string): QadhaEntry => ({
+    id, obligation: "fasting", entry_type: "qadha", amount: -1, logged_at: `${day}T05:00:00Z`, day,
+  })
+  const marks = (...entries: QadhaEntry[]) => markDays(groupByDay(entries))
+
+  it("marks the WIB day of a qadha and no other", () => {
+    const days = marks(entry("a", "subuh", "2026-10-11T22:00:00Z")) // 05:00 WIB on the 12th
+    expect([...days.keys()]).toEqual(["2026-10-12"])
+    expect(days.get("2026-10-12")).toEqual({ prayers: new Set(["subuh"]), fasting: false, count: 1 })
   })
 
-  it("sums prayers and fasts, using the size of each amount", () => {
-    const days = groupByDay([
+  it("shows several prayers and a fast together", () => {
+    const days = marks(
       entry("a", "subuh", "2026-10-12T00:00:00Z"),
-      entry("b", "zuhur", "2026-10-12T05:00:00Z"),
-      fast("c", "2026-10-12", -2),
-      entry("d", "isya", "2026-10-13T00:00:00Z"),
-    ])
-    expect(countByDay(days)).toEqual(new Map([["2026-10-12", 4], ["2026-10-13", 1]]))
+      entry("b", "asar", "2026-10-12T08:00:00Z"),
+      fast("c", "2026-10-12")
+    )
+    expect(days.get("2026-10-12")).toEqual({ prayers: new Set(["subuh", "asar"]), fasting: true, count: 3 })
   })
 
-  it("has no key for a day without qadha", () => {
-    expect(countByDay(new Map()).size).toBe(0)
+  it("shows one line for a prayer made up several times, and counts them all", () => {
+    const days = marks(...["a", "b", "c", "d"].map((id) => entry(id, "subuh", "2026-10-12T00:00:00Z")))
+    expect(days.get("2026-10-12")).toEqual({ prayers: new Set(["subuh"]), fasting: false, count: 4 })
+  })
+
+  it("counts an entry with a larger amount by its size", () => {
+    const days = marks({ ...entry("a", "subuh", "2026-10-12T00:00:00Z"), amount: -2 })
+    expect(days.get("2026-10-12")).toEqual({ prayers: new Set(["subuh"]), fasting: false, count: 2 })
+  })
+
+  it("marks a fast without any prayer", () => {
+    expect(marks(fast("a", "2026-10-05")).get("2026-10-05")).toEqual({ prayers: new Set(), fasting: true, count: 1 })
+  })
+
+  it("does not mark a day with only an adjustment", () => {
+    const adjustment: Op = {
+      id: "op", uid: "u", kind: "insert", table: "prayer_ledger",
+      rows: [{ id: "a", user_id: "u", prayer: "subuh", entry_type: "adjustment", amount: 5, logged_at: "2026-10-12T00:00:00Z" }],
+    }
+    expect(markDays(groupByDay(mergePendingQadha([], [adjustment], "2026-10"))).size).toBe(0)
   })
 })

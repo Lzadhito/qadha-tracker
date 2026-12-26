@@ -1,19 +1,19 @@
-import { reactRouter } from "@react-router/dev/vite"
+import solid from "@solidjs/vite-plugin"
 import tailwindcss from "@tailwindcss/vite"
 import { defineConfig } from "vite"
 import { VitePWA } from "vite-plugin-pwa"
-import tsconfigPaths from "vite-tsconfig-paths"
 
 export default defineConfig({
+  resolve: { tsconfigPaths: true },
+  build: { outDir: "build/client", emptyOutDir: true },
   plugins: [
     tailwindcss(),
-    reactRouter(),
-    tsconfigPaths(),
+    solid(),
     VitePWA({
       // "prompt": a new worker waits until the user taps Reload, so a deploy never
       // swaps the app out from under someone mid-log.
       registerType: "prompt",
-      // root.tsx registers the worker and links the manifest itself (React Router owns the HTML).
+      // app/main.tsx registers the worker, after first paint.
       injectRegister: false,
       manifest: {
         id: "/",

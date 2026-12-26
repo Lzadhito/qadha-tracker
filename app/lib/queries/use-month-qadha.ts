@@ -1,8 +1,8 @@
-import { useMemo } from "react"
-import { useQuery } from "@tanstack/react-query"
+import { createMemo, type Accessor } from "solid-js"
 import { getSupabase, readStoredSession } from "~/lib/supabase"
 import { groupByDay, mergePendingQadha, qadhaDay, type QadhaEntry } from "~/lib/month-qadha"
 import { wibDayRange } from "~/lib/wib"
+import { createQuery } from "./create-query"
 import { usePendingOps, type Prayer } from "./use-remaining"
 
 // monthKey is "yyyy-MM". Fetches every qadha whose WIB day falls in that month, from both ledgers.
@@ -58,13 +58,12 @@ async function fetchMonth(monthKey: string): Promise<QadhaEntry[]> {
   ].filter((e) => e.day.startsWith(monthKey))
 }
 
-export function useMonthQadha(monthKey: string) {
-  const query = useQuery({ queryKey: ["month-qadha", monthKey], queryFn: () => fetchMonth(monthKey) })
+export function useMonthQadha(monthKey: Accessor<string>): Accessor<Map<string, QadhaEntry[]>> {
+  const query = createQuery<QadhaEntry[]>(() => ({
+    queryKey: ["month-qadha", monthKey()],
+    queryFn: () => fetchMonth(monthKey()),
+  }))
   const pending = usePendingOps()
   // Pending logs and undos show before the server answers, same as "logged today".
-  const days = useMemo(
-    () => groupByDay(mergePendingQadha(query.data ?? [], pending, monthKey)),
-    [query.data, pending, monthKey]
-  )
-  return { days, isLoading: query.isLoading }
+  return createMemo(() => groupByDay(mergePendingQadha(query().data ?? [], pending(), monthKey())))
 }

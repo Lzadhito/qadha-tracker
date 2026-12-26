@@ -4,8 +4,6 @@
 .env.*.local
 /node_modules/
 
-# React Router
-/.react-router/
 /build/
 
 # Supabase local state

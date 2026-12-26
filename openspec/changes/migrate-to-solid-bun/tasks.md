@@ -22,39 +22,39 @@
 
 ## 4. Solid foundation (PR to `solid`)
 
-- [ ] 4.1 Create the `solid` branch; replace React, React Router and Vite 7 with Solid 2, Solid Router and Vite 8, with exact versions pinned; add `index.html` and the entry file; verify an empty shell builds and type checks
-- [ ] 4.2 Move the PWA setup to a plain Vite build and drop the `buildEnd` workaround; verify the empty shell reopens offline and the manifest is unchanged
-- [ ] 4.3 Add the `i18next` wrapper with a reactive `t` and `lang` on the page; verify a unit test covers plurals and switching language
-- [ ] 4.4 Port `query-client.ts`, the outbox subscription and the query hooks, and switch the toast import in `sync.ts`; verify the existing unit tests pass without changed assertions
-- [ ] 4.5 Add the route table with every current path, the three layouts and the guards; verify unit tests cover each guard's destination, and signed-out, not-onboarded and offline users land on the right path
+- [x] 4.1 Create the `solid` branch; replace React, React Router and Vite 7 with Solid 2, Solid Router and Vite 8, with exact versions pinned; add `index.html` and the entry file; verify an empty shell builds and type checks
+- [x] 4.2 Move the PWA setup to a plain Vite build and drop the `buildEnd` workaround; verify the empty shell reopens offline and the manifest is unchanged
+- [x] 4.3 Add the `i18next` wrapper with a reactive `t` and `lang` on the page; verify a unit test covers plurals and switching language
+- [x] 4.4 Port `query-client.ts`, the outbox subscription and the query hooks, and switch the toast import in `sync.ts`; verify the existing unit tests pass without changed assertions
+- [x] 4.5 Add the route table with every current path, the three layouts and the guards; verify unit tests cover each guard's destination, and signed-out, not-onboarded and offline users land on the right path
 
 ## 5. Shared components (PR to `solid`)
 
-- [ ] 5.1 Try Kobalte's calendar with custom day cells, single and range selection, disabled future days and both languages; verify a demo page shows all of them, or switch to the `date-fns` grid from design decision 6
-- [ ] 5.2 Build only the components in use: button, input, label, card, separator, skeleton, radio group, select, switch, tabs, sheet, alert dialog, toaster, calendar; verify keyboard use and focus return for the sheet, dialog and select in browser tests
-- [ ] 5.3 Build the sun button and prayer band from the "Tombol matahari" design; verify a 44 px touch area, 4.5:1 text contrast and the spoken label in both languages
+- [x] 5.1 Try Kobalte's calendar with custom day cells, single and range selection, disabled future days and both languages; verify a demo page shows all of them, or switch to the `date-fns` grid from design decision 6
+- [x] 5.2 Build only the components in use: button, input, label, card, separator, skeleton, radio group, select, switch, tabs, sheet, alert dialog, toaster, calendar; verify keyboard use and focus return for the sheet, dialog and select in browser tests
+- [x] 5.3 Build the sun button and prayer band from the "Tombol matahari" design; verify a 44 px touch area, 4.5:1 text contrast and the spoken label in both languages
 
 ## 6. Qadha page (PR to `solid`)
 
-- [ ] 6.1 Build the header, prayer bands, fasting card and pending-sync notice, including loading, paid-off and all-paid-off states; verify the logging, undo and offline browser tests pass
-- [ ] 6.2 Build the day sheet, single-prayer sheet and fasting sheet; verify the backfill and fasting browser tests pass
-- [ ] 6.3 Build the calendar with prayer lines, the fasting moon and the day entries sheet; verify unit tests cover every scenario in the `qadha-calendar` delta and browser tests cover opening a day and an entry
+- [x] 6.1 Build the header, prayer bands, fasting card and pending-sync notice, including loading, paid-off and all-paid-off states; verify the logging, undo and offline browser tests pass
+- [x] 6.2 Build the day sheet, single-prayer sheet and fasting sheet; verify the backfill and fasting browser tests pass
+- [x] 6.3 Build the calendar with prayer lines, the fasting moon and the day entries sheet; verify unit tests cover every scenario in the `qadha-calendar` delta and browser tests cover opening a day and an entry
 - [ ] 6.4 Attach screenshots of all states at 360 and 390 px in both languages to the PR; verify the owner approves them
 
 ## 7. Other screens (PR to `solid`)
 
-- [ ] 7.1 Build sign-in, sign-up and the callback; verify the magic-link and Google callback browser tests pass
-- [ ] 7.2 Build the six onboarding steps; verify the onboarding tests pass and the computed baseline matches the React version for the same answers
-- [ ] 7.3 Build history and entry detail; verify the filter, paging and delete tests pass
-- [ ] 7.4 Build settings, data and privacy, about and the adjust sheet; verify the settings, language and sign-out tests pass
+- [x] 7.1 Build sign-in, sign-up and the callback; verify the magic-link and Google callback browser tests pass
+- [x] 7.2 Build the six onboarding steps; verify the onboarding tests pass and the computed baseline matches the React version for the same answers
+- [x] 7.3 Build history and entry detail; verify the filter, paging and delete tests pass
+- [x] 7.4 Build settings, data and privacy, about and the adjust sheet; verify the settings, language and sign-out tests pass
 - [ ] 7.5 Attach screenshots at 360 and 390 px in both languages to the PR; verify the owner approves them
 
 ## 8. Switch over
 
-- [ ] 8.1 Remove leftover React packages and files (`react-router.config.ts`, `components.json`); verify no `react` import or dependency remains and all checks pass
-- [ ] 8.2 Update the stack table and commands in `README.md` and the stack section of `docs/Tech Plan.md`; verify they match `package.json`
-- [ ] 8.3 Open the Solid build on top of the React build's storage and service worker; verify every scenario in `device-data-continuity`, then go back to the React build and verify pending logs still sync
-- [ ] 8.4 Compare initial JavaScript size with the recorded React size; verify the numbers are in the PR and any increase is explained
+- [x] 8.1 Remove leftover React packages and files (`react-router.config.ts`, `components.json`); verify no `react` import or dependency remains and all checks pass
+- [x] 8.2 Update the stack table and commands in `README.md` and the stack section of `docs/Tech Plan.md`; verify they match `package.json`
+- [x] 8.3 Open the Solid build on top of the React build's storage and service worker; verify every scenario in `device-data-continuity`, then go back to the React build and verify pending logs still sync
+- [x] 8.4 Compare initial JavaScript size with the recorded React size; verify the numbers are in the PR and any increase is explained
 - [ ] 8.5 Check the deploy preview on a real Android phone: install, log, undo, offline, update; verify with the owner before merging `solid` into `master`
 
 ## Workflow follow-up

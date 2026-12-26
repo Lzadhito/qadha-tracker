@@ -45,6 +45,16 @@ test("an onboarded user cannot reopen onboarding", async ({ app, page }) => {
   await expect(app.homeTitle()).toBeVisible()
 })
 
+test("an onboarded user on a new device is not sent to onboarding by a failed check", async ({ app, page, supabase }) => {
+  supabase.offline = true
+  await page.goto("/")
+  // Supabase's client retries for a few seconds first.
+  await expect(page.getByText(app.t("common.loadFailed"))).toBeVisible({ timeout: 15_000 })
+  supabase.offline = false
+  await app.button("common.retry").click()
+  await expect(app.homeTitle()).toBeVisible()
+})
+
 test("changes the language and name in settings", async ({ app, page, supabase, lang }) => {
   await page.goto("/settings")
   await app.field("settings.displayName").fill("Budi")
@@ -76,6 +86,7 @@ test("deletes the account", async ({ app, page, supabase }) => {
   const dialog = page.getByRole("alertdialog", { name: app.t("data.deleteConfirm") })
   await dialog.getByRole("button", { name: app.t("common.cancel") }).click()
   await expect(dialog).toBeHidden()
+  await expect(app.button("data.deleteAccount")).toBeFocused()
   expect(supabase.calls).not.toContain("POST /rest/v1/rpc/delete_account")
   await app.button("data.deleteAccount").click()
   await dialog.getByRole("button", { name: app.t("data.deleteEverything") }).click()
