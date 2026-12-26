@@ -25,7 +25,7 @@ The system SHALL show a confirmation toast with an `Undo` action after each one-
 - **THEN** the Asr qadha for today is removed and the remaining count returns to its previous value
 
 #### Scenario: Toast names the anchor
-- **WHEN** the user logs Fajr with Maghrib selected
+- **WHEN** the user logs Fajr at 18:00
 - **THEN** the toast reads that Fajr was logged after Maghrib
 
 #### Scenario: Toast ignored
@@ -33,39 +33,40 @@ The system SHALL show a confirmation toast with an `Undo` action after each one-
 - **THEN** the toast dismisses on its own and the log stays
 
 ### Requirement: Per-prayer date picker remains available
-The system SHALL provide a secondary control on each prayer card that opens a date sheet for logging that prayer on a chosen day or range of days.
+The system SHALL provide a secondary control (a calendar icon) beside each prayer's `+Qadha` button that opens the day-first logging sheet restricted to that prayer. The sheet SHALL show the same day choices as the `Log by day` sheet (Today, Yesterday, other date or range) and a single row of "done after" cells for that prayer, and SHALL log one qadha per ticked cell on each chosen day with a single save action.
 
 #### Scenario: Open the date sheet
 - **WHEN** the user taps the calendar control on the Subuh card
-- **THEN** a sheet opens for logging Subuh on selected dates, and tapping `+Qadha` itself still logs immediately
+- **THEN** a sheet opens titled for Subuh with the day choices and one row of five "done after" cells, and no other prayer is shown
+
+#### Scenario: Plus Qadha unchanged
+- **WHEN** the user taps `+Qadha` on the Subuh card
+- **THEN** one Subuh qadha dated today is logged immediately and no sheet opens
+
+#### Scenario: Backfill one prayer
+- **WHEN** the user opens the Subuh sheet, keeps `Yesterday`, ticks Subuh after Zuhur and after Isya, and taps `Save`
+- **THEN** two Subuh qadha dated yesterday are recorded, anchored to Zuhur and Isya
+
+#### Scenario: Already-logged cells
+- **WHEN** the chosen single day already has Subuh anchored to Zuhur
+- **THEN** that cell appears checked and disabled and Save does not log it again
+
+#### Scenario: Nothing selected
+- **WHEN** no cell is ticked
+- **THEN** the Save action is disabled
 
 ### Requirement: Today and Yesterday shortcuts
-The system SHALL offer `Today` and `Yesterday` choices that do not require the calendar, in both the per-prayer date sheet and the day-first sheet.
+The system SHALL offer `Today` and `Yesterday` choices that do not require the calendar in the day-first sheet, both for all prayers (`Log by day`) and for a single prayer (the calendar icon on a prayer card).
 
 #### Scenario: Log yesterday without the calendar
-- **WHEN** the user opens the per-prayer date sheet for Maghrib and taps `Yesterday`
+- **WHEN** the user opens the Maghrib sheet, keeps `Yesterday`, ticks one cell and taps `Save`
 - **THEN** one Maghrib qadha dated yesterday (WIB) is recorded and the sheet closes
 
-### Requirement: Prayer-time selector
-The system SHALL show a selector on the log screen with the five daily prayers (Fajr, Dhuhr, Asr, Maghrib, Isha) as the current anchor. It SHALL start from the device's time of day, SHALL let the user choose another, and SHALL return to the time-of-day value once the clock moves into a different prayer time slot than when the user chose.
-
-#### Scenario: Starts from the clock
-- **WHEN** the user opens the log screen at 18:00 and has chosen nothing
-- **THEN** Maghrib is selected
-
-#### Scenario: Manual pick holds within the slot
-- **WHEN** the user taps Dhuhr at 13:00 and later opens the screen at 14:00
-- **THEN** Dhuhr is still selected
-
-#### Scenario: Manual pick expires with the slot
-- **WHEN** the user tapped Dhuhr at 13:00 and the clock reaches the Asr slot
-- **THEN** Asr is selected
-
 ### Requirement: Anchor stored with each qadha
-The system SHALL record the selected anchor on every qadha logged through one-tap logging, and SHALL accept qadha with no anchor (entries logged before this change, and entries logged for a past day or range from the per-prayer date sheet).
+The system SHALL record on every qadha logged through one-tap logging the anchor for the prayer slot of the device clock at that moment, and SHALL accept qadha with no anchor (entries logged before anchors existed).
 
 #### Scenario: One-tap stores the anchor
-- **WHEN** Maghrib is selected and the user taps `+Qadha` on Fajr
+- **WHEN** the clock is in the Maghrib slot and the user taps `+Qadha` on Fajr
 - **THEN** one Fajr qadha dated today is recorded with anchor Maghrib
 
 #### Scenario: Offline

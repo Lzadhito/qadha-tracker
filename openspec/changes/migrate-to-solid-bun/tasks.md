@@ -2,23 +2,23 @@
 
 ## 1. Clear the way
 
-- [ ] 1.1 Archive the completed `per-prayer-day-log` change; verify `openspec validate --specs` passes and `qadha-logging` no longer lists the prayer-time selector
-- [ ] 1.2 Merge design PR 1 (colours, font, button shapes, light only) into `master`; verify its tests, type check and build pass
+- [x] 1.1 Archive the completed `per-prayer-day-log` change; verify `openspec validate --specs` passes and `qadha-logging` no longer lists the prayer-time selector
+- [x] 1.2 Merge design PR 1 (colours, font, button shapes, light only) into `master`; verify its tests, type check and build pass
 
 ## 2. Bun on the React app (PR to `master`)
 
-- [ ] 2.1 Replace `package-lock.json` with `bun.lock`, pin `packageManager`, and remove `react-hook-form`, `@hookform/resolvers`, `zod` and `shadcn` (copying the rules still in use from `shadcn/tailwind.css` into `app.css`); verify `bun install --frozen-lockfile`, `bun run typecheck`, `bun run test` and `bun run build` pass
+- [x] 2.1 Replace `package-lock.json` with `bun.lock`, pin `packageManager`, and remove `react-hook-form`, `@hookform/resolvers`, `zod` and `shadcn` (copying the rules still in use from `shadcn/tailwind.css` into `app.css`); verify `bun install --frozen-lockfile`, `bun run typecheck`, `bun run test` and `bun run build` pass
 - [ ] 2.2 Set `BUN_VERSION`, the Node version and `bun run build` in `netlify.toml`; verify the deploy preview's log shows Bun installing from the lockfile and the preview opens
-- [ ] 2.3 Switch `Dockerfile` to Bun for install and build and to a static file server with SPA fallback; verify the image serves `/` and `/settings`
-- [ ] 2.4 Update the commands in `README.md`; verify each one runs as written
+- [x] 2.3 Switch `Dockerfile` to Bun for install and build and to a static file server with SPA fallback; verify the image serves `/` and `/settings`
+- [x] 2.4 Update the commands in `README.md`; verify each one runs as written
 
 ## 3. Behaviour suite on the React app (PR to `master`)
 
-- [ ] 3.1 Add Playwright with a stubbed Supabase and a signed-in fixture, run by `bun run test:e2e` against the production build; verify a test that opens the home page passes
-- [ ] 3.2 Cover one-tap log, undo from toast and card, backfill for one prayer, one day and a range, fasting log, and adjust remaining; verify all pass on React
-- [ ] 3.3 Cover offline launch, offline deep link, offline log and undo followed by sync, and the update toast; verify all pass on React
-- [ ] 3.4 Cover magic-link callback, onboarding for both genders, history filters, paging and delete, language switch, data export, account deletion against the stub, and sign-out; verify all pass on React
-- [ ] 3.5 Save the localStorage of a React session with pending ops as a fixture and record the initial JavaScript size; verify both are committed with the suite
+- [x] 3.1 Add Playwright with a stubbed Supabase and a signed-in fixture, run by `bun run test:e2e` against the production build; verify a test that opens the home page passes
+- [x] 3.2 Cover one-tap log, undo from toast and card, backfill for one prayer, one day and a range, fasting log, and adjust remaining; verify all pass on React
+- [x] 3.3 Cover offline launch, offline deep link, offline log and undo followed by sync, and the update toast; verify all pass on React
+- [x] 3.4 Cover magic-link callback, onboarding for both genders, history filters, paging and delete, language switch, data export, account deletion against the stub, and sign-out; verify all pass on React
+- [x] 3.5 Save the localStorage of a React session with pending ops as a fixture and record the initial JavaScript size; verify both are committed with the suite
 
 ## 4. Solid foundation (PR to `solid`)
 
