@@ -22,7 +22,6 @@ export default [
   layout("routes/_app/layout.tsx", [
     index("routes/_app/index.tsx"),
     route("log", "routes/_app/log.tsx"),
-    route("habits", "routes/_app/habits.tsx"),
     route("history", "routes/_app/history/layout.tsx", [
       index("routes/_app/history/index.tsx"),
       route(":entryId", "routes/_app/history/$entry.tsx"),

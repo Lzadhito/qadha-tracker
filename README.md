@@ -11,7 +11,6 @@ A web app for Muslims to track and manage missed (*qadha*) prayers and Ramadan f
 - **Bulk actions** — log all 5 prayers in one tap, or log remaining prayers for the day
 - **Adjust remaining** — manually correct prayer/fasting counts at any time
 - **History** — browse past log entries
-- **Habit tracker** — days free from an addiction, on-time prayers, Quran and book pages, and rooms tidied, with streaks
 - **ETA estimate** — shows how many days/months/years of qadha remain
 - **Offline-capable PWA** — installable on mobile
 
@@ -94,7 +93,6 @@ Some personal data is intentionally **never sent to the database**. It is stored
 | Average period duration (days) | `localStorage` | Sensitive health data |
 | Average period days in Ramadan | `localStorage` | Sensitive health data |
 | Prayer phases (start/end year, missed %) | `localStorage` | Onboarding input, only needed for baseline calculation |
-| Habits (addictions, on-time prayers, reading, tidying) | `localStorage` | Sensitive personal data; not synced between devices |
 | Fasting phases (start/end year, days missed) | `localStorage` | Onboarding input, only needed for baseline calculation |
 
 > **Note:** localStorage is device-specific. On a new device, personal data and phase inputs will be absent — the app falls back to sensible defaults. The computed balances in Supabase are unaffected.

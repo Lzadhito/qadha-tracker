@@ -41,10 +41,7 @@
     "day_other": "{{count}} hari"
   },
   "nav": {
-    "settings": "Pengaturan",
-    "qadha": "Qadha",
-    "habits": "Habit",
-    "main": "Navigasi utama"
+    "settings": "Pengaturan"
   },
   "log": {
     "title": "Catatan Harian",
@@ -137,8 +134,7 @@
     "deleteConfirm": "Hapus akun?",
     "deleteDescription": "Ini menghapus permanen akun dan semua data — shalat, puasa, profil. Tidak bisa dibatalkan.",
     "deleteEverything": "Hapus semuanya",
-    "deleting": "Menghapus...",
-    "introHabits": "Data habit, termasuk hari bebas adiksi, hanya tersimpan di perangkat ini dan tidak dikirim ke server. Menghapus data browser juga menghapusnya, jadi ekspor dulu kalau perlu."
+    "deleting": "Menghapus..."
   },
   "about": {
     "title": "Tentang",
@@ -257,53 +253,5 @@
     "hasQadha": "{{count}} qadha",
     "empty": "Tidak ada qadha di hari ini.",
     "viewHistory": "Lihat riwayat"
-  },
-  "habits": {
-    "title": "Habit Tracker",
-    "onDevice": "Hanya tersimpan di perangkat ini.",
-    "streak_one": "{{count}} hari beruntun",
-    "streak_other": "{{count}} hari beruntun",
-    "doneOf": "{{done}} dari {{total}} habit selesai",
-    "pages": "halaman",
-    "pagesOf": "{{habit}}: jumlah halaman",
-    "lessPages": "{{habit}}: kurangi halaman",
-    "morePages": "{{habit}}: tambah halaman",
-    "remove": "Hapus {{name}}",
-    "removed": "{{name}} dihapus",
-    "saveFailed": "Gagal menyimpan di perangkat ini. Penyimpanan browser mungkin penuh.",
-    "addiction": {
-      "title": "Bebas adiksi",
-      "empty": "Hitung berapa hari kamu bebas dari kebiasaan yang ingin ditinggalkan.",
-      "add": "Tambah adiksi",
-      "name": "Yang ingin ditinggalkan",
-      "namePlaceholder": "mis. merokok",
-      "since": "Bebas sejak",
-      "relapse": "Kambuh",
-      "restarted": "{{name}}: hitungan mulai lagi dari 0. Tetap semangat!",
-      "best": "Terlama {{duration}}"
-    },
-    "prayer": {
-      "title": "Shalat tepat waktu"
-    },
-    "quran": {
-      "title": "Baca Quran"
-    },
-    "book": {
-      "title": "Baca buku"
-    },
-    "house": {
-      "title": "Rapihin rumah",
-      "edit": "Atur ruangan",
-      "done": "Selesai",
-      "add": "Tambah",
-      "roomName": "Nama ruangan",
-      "roomPlaceholder": "mis. teras",
-      "rooms": {
-        "bedroom": "Kamar tidur",
-        "living": "Ruang tamu",
-        "kitchen": "Dapur",
-        "bathroom": "Kamar mandi"
-      }
-    }
   }
 }
