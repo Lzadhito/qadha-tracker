@@ -114,7 +114,7 @@ export default function Data() {
 
       <AlertDialog>
         <AlertDialogTrigger asChild>
-          <Button variant="outline" className="w-full text-destructive border-destructive/50 hover:bg-destructive/10">
+          <Button variant="outline-destructive" className="w-full">
             {t("data.deleteAccount")}
           </Button>
         </AlertDialogTrigger>
