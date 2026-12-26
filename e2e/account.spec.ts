@@ -13,11 +13,17 @@ test.describe("signed out", () => {
       await expect(page).toHaveURL(/\/auth\/sign-in$/)
     }
     const send = app.button("auth.sendMagicLink")
-    await expect(send).toBeDisabled()
+    // Without an email the browser asks for one and nothing is sent.
+    await send.click()
+    await expect(page.getByLabel(app.t("auth.email"))).toBeFocused()
+    expect(supabase.calls).not.toContain("POST /auth/v1/otp")
     await page.getByLabel(app.t("auth.email")).fill("test@example.com")
     await send.click()
     await expect(page.getByText(app.t("auth.checkEmail"))).toBeVisible()
+    await expect(page.getByText("test@example.com")).toBeVisible()
     expect(supabase.calls).toContain("POST /auth/v1/otp")
+    await app.button("auth.otherEmail").click()
+    await expect(page.getByLabel(app.t("auth.email"))).toHaveValue("test@example.com")
   })
 
   test("a magic link signs in a returning user", async ({ app, page, supabase, lang }) => {

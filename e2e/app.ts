@@ -66,8 +66,11 @@ export class App {
   }
 
   async expectPending(count: number) {
-    const label = this.page.getByText(this.t("log.pendingSync", { count: 7 }).replace("7", "").trim())
-    if (count === 0) await expect(label).toHaveCount(0)
+    // Either plural form, or "1 log waiting" would already pass for none in English.
+    const [one, other] = [1, 7].map((n) =>
+      this.page.getByText(this.t("log.pendingSync", { count: n }).replace(String(n), "").trim())
+    )
+    if (count === 0) await expect(one.or(other)).toHaveCount(0)
     else await expect(this.page.getByText(this.t("log.pendingSync", { count }))).toBeVisible()
   }
 
