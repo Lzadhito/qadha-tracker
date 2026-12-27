@@ -1,6 +1,7 @@
 import { createEffect, createSignal, Show } from "solid-js"
+import { Pencil } from "@lucide/solid"
 import { toast } from "solid-sonner"
-import { Button } from "~/components/ui/button"
+import { Button, buttonVariants } from "~/components/ui/button"
 import { ConfirmButton } from "~/components/ui/confirm-dialog"
 import { Field } from "~/components/ui/field"
 import { Sheet } from "~/components/ui/sheet"
@@ -8,6 +9,7 @@ import { createGroup, joinGroup, saveMemberName } from "~/lib/habit-sync"
 import { cleanDays, removeHabit, streakOf, type Habit, type HabitGroup, type HabitStore } from "~/lib/habits"
 import { t } from "~/lib/i18n"
 import { getLocalProfile } from "~/lib/local-profile"
+import { cn } from "~/lib/utils"
 import { inputClass } from "./parts"
 
 // Opened by tapping a habit's name.
@@ -32,6 +34,10 @@ export function HabitSheet(props: {
               {(group) => <p class="text-[15px]">{t("habits.sharedBy", { group: group().name })}</p>}
             </Show>
             <Show when={(habit().ownerId ?? props.me) === props.me}>
+              <a href={`/habits/${habit().id}/edit`} class={cn(buttonVariants({ variant: "secondary" }), "w-full")}>
+                <Pencil />
+                {t("habits.edit")}
+              </a>
               <ConfirmButton
                 label={t("habits.remove")}
                 title={t("habits.removeTitle", { name: habit().name })}

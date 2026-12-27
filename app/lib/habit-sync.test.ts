@@ -65,4 +65,20 @@ describe("fromRows", () => {
     expect(store.logs).toEqual({ [day]: { e: 2 } })
     expect(store.others).toEqual({ wife: { [day]: { e: 1 } } })
   })
+
+  it("reads each day from where it was written when sharing changed in between", () => {
+    const shared = { ...base, id: "e", group_id: "g1", name: "Baca", kind: "check" as const, target: null, since: null, weekdays: [] }
+    const store = fromRows(
+      {
+        habits: [{ ...shared, details: { each: true, past: [{ until: "2026-12-27", bits: [] }] } }],
+        logs: [
+          { habit_id: "e", day: "2026-12-26", value: 1 },
+          { habit_id: "e", day: "2026-12-27", value: 1 },
+        ],
+        memberLogs: [{ habit_id: "e", user_id: "me", day: "2026-12-27", value: 0 }],
+      },
+      "me"
+    )
+    expect(store.logs).toEqual({ "2026-12-26": { e: 1 }, "2026-12-27": { e: 0 } })
+  })
 })

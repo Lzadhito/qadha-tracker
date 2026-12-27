@@ -8,12 +8,17 @@ import {
   currentHabits,
   dayProgress,
   daysBetween,
+  fullValue,
+  habitOn,
   isDue,
   isDone,
   restartQuit,
+  setValue,
+  settlePending,
   streakOf,
   toggleItem,
   updateHabit,
+  valueOn,
   weekdayOf,
   withPending,
   type Habit,
@@ -187,6 +192,76 @@ describe("saving a habit", () => {
     updateHabit(id, { chores: { 1: "", 4: "Teras" } }, today)
     expect(currentHabits().habits.find((h) => h.id === id)).toMatchObject({ weekdays: [4], chores: { 4: "Teras" } })
     expect(currentHabits().pending).toHaveProperty([`habit:${id}`])
+  })
+
+  describe("editing", () => {
+    const yesterday = "2026-12-26"
+    const add = (input: Parameters<typeof addHabit>[0]) => {
+      const { id } = addHabit(input, yesterday)
+      const get = () => currentHabits().habits.find((h) => h.id === id)!
+      return { id, get, value: (day = today) => valueOn(currentHabits(), day, id) }
+    }
+
+    it("leaves history alone when only the name changes", () => {
+      const { id, get } = add({ name: "Baca", kind: "count", target: 2 })
+      updateHabit(id, { name: "Baca buku", unit: "halaman" }, today)
+      expect(get()).toEqual({ id, name: "Baca buku", kind: "count", target: 2, unit: "halaman" })
+    })
+
+    it("keeps finished days finished after the target goes up", () => {
+      const { id, get } = add({ name: "Baca", kind: "count", target: 2 })
+      setValue(yesterday, id, 2)
+      setValue(today, id, 2)
+      updateHabit(id, { target: 5 }, today)
+      expect(isDone(habitOn(get(), yesterday), 2)).toBe(true)
+      expect(isDone(habitOn(get(), today), 2)).toBe(false)
+      expect(streakOf(currentHabits(), get(), today)).toBe(1)
+      // A second edit the same day still remembers what yesterday asked for
+      updateHabit(id, { target: 9 }, today)
+      expect(get().past).toEqual([{ until: today, target: 2 }])
+    })
+
+    it("keeps an item's marks with it when another is removed or added", () => {
+      const { id, get, value } = add({ name: "Dzikir", kind: "check", items: ["a", "b", "c"] })
+      setValue(yesterday, id, 0b111)
+      setValue(today, id, 0b101)
+      updateHabit(id, { items: ["b", "c", "d"], bits: [1, 2, -1] }, today)
+      expect(get()).toMatchObject({ items: ["b", "c", "d"], bits: [1, 2, 3] })
+      expect(value()).toBe(0b100) // only c
+      expect(value(yesterday)).toBe(0b111)
+      expect(streakOf(currentHabits(), get(), today)).toBe(1)
+      expect(isDone(get(), fullValue(get()))).toBe(true)
+    })
+
+    it("turns one tick into a list and back", () => {
+      const { id, get, value } = add({ name: "Dzikir", kind: "check" })
+      setValue(yesterday, id, 1)
+      setValue(today, id, 1)
+      updateHabit(id, { items: ["a", "b"], bits: [-1, -1] }, today)
+      expect(amountOf(get(), value())).toEqual({ done: 0, of: 2 })
+      expect(streakOf(currentHabits(), get(), today)).toBe(1)
+      setValue(today, id, fullValue(get()))
+      updateHabit(id, { items: [], bits: [] }, today)
+      expect(value()).toBe(1)
+      expect(get().items).toBeUndefined()
+      expect(streakOf(currentHabits(), get(), today)).toBe(2)
+    })
+
+    it("does not count days that were not due before", () => {
+      const { id, get } = add({ name: "Puasa", kind: "check", weekdays: [1] })
+      updateHabit(id, { weekdays: [0, 1, 2, 3, 4, 5, 6] }, today)
+      expect(isDue(get(), yesterday)).toBe(false) // Saturday
+      expect(isDue(get(), today)).toBe(true)
+    })
+
+    it("sends today's mark again when the way of sharing changes", () => {
+      const { id, get } = add({ name: "Baca", kind: "check" })
+      setValue(today, id, 1)
+      settlePending({ ...currentHabits().pending })
+      updateHabit(id, { groupId: "g1", each: true }, today)
+      expect(Object.keys(currentHabits().pending!)).toEqual([`habit:${id}`, `log:${today}:${id}`])
+      expect(habitOn(get(), yesterday).each).toBeFalsy()
+    })
   })
 
   it("can take back starting again", () => {

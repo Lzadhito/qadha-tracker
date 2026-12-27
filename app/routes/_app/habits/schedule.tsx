@@ -5,12 +5,8 @@ import { ChoreEditor } from "~/components/habits/chores"
 import { BackButton, Screen } from "~/components/habits/parts"
 import { NotFound } from "~/components/screens"
 import { Button } from "~/components/ui/button"
-import { updateHabit, useHabitStore, type Habit } from "~/lib/habits"
+import { startingChores, updateHabit, useHabitStore, type Habit } from "~/lib/habits"
 import { t } from "~/lib/i18n"
-
-// Habits from before each day had its own text start from the habit's name.
-const startingChores = (habit: Habit) =>
-  habit.chores ?? Object.fromEntries((habit.weekdays ?? []).map((day) => [day, habit.name]))
 
 function Schedule(props: { habit: Habit }) {
   const navigate = useNavigate()

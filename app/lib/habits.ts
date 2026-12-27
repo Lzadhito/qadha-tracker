@@ -17,6 +17,9 @@ export interface Habit {
   unit?: string
   // check: things to tick off. The day's value then has one bit per item.
   items?: string[]
+  // The bit of each item, once a list was edited; missing = the item's place in the list. An item
+  // keeps its bit when others are removed, so a day's marks stay with the right items.
+  bits?: number[]
   // quit: dateKey the streak started (WIB)
   since?: string
   // Days it is due: 0 = Sunday .. 6 = Saturday (WIB). Missing or empty = every day, except for tasks.
@@ -29,7 +32,18 @@ export interface Habit {
   ownerId?: string
   // shared: true = every member does it themselves; otherwise once is enough for the whole group
   each?: boolean
+  // What the habit asked for before it was edited, oldest first
+  past?: PastRules[]
 }
+
+// Everything that decides whether a day was due and done. Days before `until` keep these, so making
+// a habit harder does not undo the days that were already complete.
+export interface PastRules extends Pick<Habit, "target" | "bits" | "weekdays" | "each"> {
+  until: string
+}
+
+// The database holds 4000 bytes of details per habit.
+const MAX_PAST = 20
 
 export const MAX_ITEMS = 10
 
@@ -122,8 +136,9 @@ function save(next: HabitStore) {
 }
 
 // A change made here: saved at once and marked for upload.
-function commit(next: HabitStore, changed: string) {
-  save({ ...next, pending: { ...next.pending, [changed]: crypto.randomUUID() } })
+function commit(next: HabitStore, ...changed: string[]) {
+  const tokens = Object.fromEntries(changed.map((key) => [key, crypto.randomUUID()]))
+  save({ ...next, pending: { ...next.pending, ...tokens } })
   onChange?.()
 }
 
@@ -201,28 +216,38 @@ export function weekdayOf(dateKey: string): number {
   return new Date(Date.UTC(y, m - 1, d)).getUTCDay()
 }
 
+// The habit with the rules it had on a day.
+export function habitOn(habit: Habit, dateKey: string): Habit {
+  const rules = habit.past?.find((past) => dateKey < past.until)
+  if (!rules) return habit
+  return { ...habit, target: rules.target, bits: rules.bits, weekdays: rules.weekdays, each: rules.each }
+}
+
 export function isDue(habit: Habit, dateKey: string): boolean {
-  const days = habit.weekdays ?? []
+  const days = habitOn(habit, dateKey).weekdays ?? []
   if (habit.kind !== "tasks" && days.length === 0) return true
   return days.includes(weekdayOf(dateKey))
 }
 
-const allBits = (count: number) => 2 ** count - 1
-
-export function isItemDone(value: number, index: number): boolean {
-  return (value & (1 << index)) !== 0
+export function itemBits(habit: Pick<Habit, "items" | "bits">): number[] {
+  return habit.bits ?? (habit.items ?? []).map((_, index) => index)
 }
 
-export function toggleItem(value: number, index: number): number {
-  return value ^ (1 << index)
+const maskOf = (bits: number[]) => bits.reduce((mask, bit) => mask | (1 << bit), 0)
+
+export function isItemDone(value: number, bit: number): boolean {
+  return (value & (1 << bit)) !== 0
+}
+
+export function toggleItem(value: number, bit: number): number {
+  return value ^ (1 << bit)
 }
 
 // How much of the day is done, and out of what: 3 of 5 items, 10 of 20 minutes, 1 of 1.
 export function amountOf(habit: Habit, value: number): { done: number; of: number } {
   if (habit.kind === "count") return { done: value, of: habit.target ?? 1 }
-  if (habit.items?.length) {
-    return { done: habit.items.filter((_, i) => isItemDone(value, i)).length, of: habit.items.length }
-  }
+  const bits = itemBits(habit)
+  if (bits.length > 0) return { done: bits.filter((bit) => isItemDone(value, bit)).length, of: bits.length }
   return { done: value >= 1 ? 1 : 0, of: 1 }
 }
 
@@ -234,7 +259,7 @@ export function isDone(habit: Habit, value: number | undefined): boolean {
 // The value that means "done", for a habit marked with one tap.
 export function fullValue(habit: Habit): number {
   if (habit.kind === "count") return habit.target ?? 1
-  return habit.items?.length ? allBits(habit.items.length) : 1
+  return maskOf(itemBits(habit)) || 1
 }
 
 // 0 to 1 over everything due that day; undefined when nothing is.
@@ -242,10 +267,15 @@ export function dayProgress(s: HabitStore, dateKey: string): number | undefined 
   const due = s.habits.filter((h) => h.kind !== "quit" && isDue(h, dateKey))
   if (due.length === 0) return undefined
   const parts = due.map((h) => {
-    const { done, of } = amountOf(h, valueOn(s, dateKey, h.id))
+    const { done, of } = amountOf(habitOn(h, dateKey), valueOn(s, dateKey, h.id))
     return Math.min(1, done / of)
   })
   return parts.reduce((sum, part) => sum + part, 0) / due.length
+}
+
+// The chores to start from when editing. Habits from before each day had its own text use the name.
+export function startingChores(habit: Habit): Record<number, string> {
+  return habit.chores ?? Object.fromEntries((habit.weekdays ?? []).map((day) => [day, habit.name]))
 }
 
 // The chore for a day. Habits from before chores had their own text use the habit's name.
@@ -260,12 +290,13 @@ export function valueOn(s: HabitStore, dateKey: string, habitId: string): number
 // Consecutive due days done, ending today. Today does not break a streak until it is over,
 // so a day still in progress counts from yesterday.
 export function streakOf(s: HabitStore, habit: Habit, today: string): number {
+  const doneOn = (dateKey: string) => isDone(habitOn(habit, dateKey), valueOn(s, dateKey, habit.id))
   let count = 0
   let day = today
-  if (!isDone(habit, valueOn(s, today, habit.id)) && isDue(habit, today)) day = addDays(today, -1)
+  if (!doneOn(today) && isDue(habit, today)) day = addDays(today, -1)
   for (let i = 0; i < 366; i++) {
     if (isDue(habit, day)) {
-      if (!isDone(habit, valueOn(s, day, habit.id))) break
+      if (!doneOn(day)) break
       count++
     }
     day = addDays(day, -1)
@@ -278,13 +309,31 @@ export function cleanDays(habit: Habit, today: string): number {
   return habit.since ? Math.max(0, daysBetween(habit.since, today)) : 0
 }
 
-export type NewHabit = Omit<Habit, "id" | "ownerId">
+// In `bits`, -1 is an item that has none yet.
+export type NewHabit = Omit<Habit, "id" | "ownerId" | "past">
+
+// Gives new items a bit that is not in `taken`, the ones that already meant something.
+function assignBits(wanted: (number | undefined)[], taken: number[]): number[] {
+  const used = new Set([...taken, ...wanted])
+  let free = 0
+  return wanted.map((bit) => {
+    if (bit !== undefined && bit >= 0) return bit
+    while (used.has(free)) free++
+    used.add(free)
+    return free
+  })
+}
 
 // Only the fields the kind uses, cleaned up.
-function tidy(input: NewHabit, today: string): NewHabit {
+function tidy(input: NewHabit, today: string, taken: number[] = []): NewHabit {
   const { kind, groupId } = input
   const days = [...new Set(input.weekdays ?? [])].sort()
-  const items = (input.items ?? []).map((item) => item.trim()).filter(Boolean).slice(0, MAX_ITEMS)
+  const rows = (input.items ?? [])
+    .map((item, i) => ({ text: item.trim(), bit: input.bits?.[i] }))
+    .filter((row) => row.text)
+    .slice(0, MAX_ITEMS)
+  const items = rows.map((row) => row.text)
+  const bits = assignBits(rows.map((row) => row.bit), taken)
   const unit = input.unit?.trim()
   const chores = Object.fromEntries(
     Object.entries(input.chores ?? {}).flatMap(([day, text]) => (text.trim() ? [[day, text.trim()]] : []))
@@ -296,6 +345,7 @@ function tidy(input: NewHabit, today: string): NewHabit {
     ...(kind === "count" ? { target: Math.max(1, Math.floor(input.target ?? 1)) } : {}),
     ...(kind === "count" && unit ? { unit } : {}),
     ...(kind === "check" && items.length > 0 ? { items } : {}),
+    ...(kind === "check" && bits.some((bit, i) => bit !== i) ? { bits } : {}),
     ...(kind === "quit" ? { since: input.since && input.since < today ? input.since : today } : {}),
     ...(kind === "tasks"
       ? Object.keys(chores).length > 0
@@ -315,12 +365,47 @@ export function addHabit(input: NewHabit, today = wibDateKey()): Habit {
   return habit
 }
 
+function rulesOf(habit: Habit): Omit<PastRules, "until"> {
+  const { kind, target, weekdays, each } = habit
+  return {
+    ...(kind === "count" ? { target } : {}),
+    ...(kind === "check" ? { bits: itemBits(habit) } : {}),
+    ...(weekdays?.length ? { weekdays } : {}),
+    ...(each ? { each } : {}),
+  }
+}
+
+// Days before today keep the rules they were done under; today follows the new ones.
 export function updateHabit(id: string, change: Partial<NewHabit>, today = wibDateKey()) {
   const s = current
-  const habits = s.habits.map((h) =>
-    h.id === id ? { id, ...(h.ownerId ? { ownerId: h.ownerId } : {}), ...tidy({ ...h, ...change }, today) } : h
-  )
-  commit({ ...s, habits }, `habit:${id}`)
+  const old = s.habits.find((h) => h.id === id)
+  if (!old) return
+  const oldBits = itemBits(old)
+  // A plain habit's "done" is bit 0, which must not become the first item of a new list.
+  const taken = oldBits.length > 0 ? oldBits : [0]
+  const { past = [], ownerId } = old
+  const next: Habit = { id, ...(ownerId ? { ownerId } : {}), ...tidy({ ...old, bits: oldBits, ...change }, today, taken) }
+  const rules = rulesOf(old)
+  const changed = JSON.stringify(rules) !== JSON.stringify(rulesOf(next))
+  // A second edit on the same day replaces rules that no finished day has used.
+  const kept = changed && past.at(-1)?.until !== today ? [...past, { until: today, ...rules }].slice(-MAX_PAST) : past
+  if (kept.length > 0) next.past = kept
+
+  const value = valueOn(s, today, id)
+  const newValue = next.kind === "check" ? carryMarks(old, next, value) : value
+  // The two ways of sharing keep their marks in different tables, so today's moves along.
+  const moved = !!old.each !== !!next.each && s.logs[today]?.[id] !== undefined
+  const relog = moved || newValue !== value
+  const logs = relog ? { ...s.logs, [today]: { ...s.logs[today], [id]: newValue } } : s.logs
+  const habits = s.habits.map((h) => (h.id === id ? next : h))
+  commit({ ...s, habits, logs }, `habit:${id}`, ...(relog ? [`log:${today}:${id}`] : []))
+}
+
+// Today's marks of a checklist after an edit: only those of items that are still there.
+function carryMarks(old: Habit, next: Habit, value: number): number {
+  const [before, after] = [itemBits(old), itemBits(next)]
+  if (after.length === 0) return isDone(old, value) ? 1 : 0
+  return value & maskOf(after.filter((bit) => before.includes(bit)))
 }
 
 export function removeHabit(id: string) {

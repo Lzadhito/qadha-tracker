@@ -1,7 +1,7 @@
 import type { JSX } from "@solidjs/web"
 import { For, Show } from "solid-js"
 import { SKY } from "~/components/prayer/sky"
-import { amountOf, choreOn, fullValue, isDone, isItemDone, toggleItem, type Habit } from "~/lib/habits"
+import { amountOf, choreOn, fullValue, isDone, isItemDone, itemBits, toggleItem, type Habit } from "~/lib/habits"
 import { t } from "~/lib/i18n"
 import { PRAYERS } from "~/lib/queries/use-remaining"
 import { cn } from "~/lib/utils"
@@ -87,7 +87,8 @@ export function ItemTiles(props: HabitDay & { onOpen?: () => void }) {
       <div class="mt-2 grid gap-1" style={{ "grid-template-columns": `repeat(${columns()}, minmax(0, 1fr))` }}>
         <For each={items()}>
           {(item, index) => {
-            const done = () => isItemDone(props.value, index())
+            const bit = () => itemBits(props.habit)[index()]
+            const done = () => isItemDone(props.value, bit())
             const prayer = () => sunFor(index(), items().length)
             const row = () => Math.floor(index() / columns())
             const column = () => index() % columns()
@@ -96,7 +97,7 @@ export function ItemTiles(props: HabitDay & { onOpen?: () => void }) {
               <button
                 type="button"
                 aria-pressed={done() ? "true" : "false"}
-                onClick={() => props.onChange(toggleItem(props.value, index()))}
+                onClick={() => props.onChange(toggleItem(props.value, bit()))}
                 style={{ background: done() ? SKY[prayer()].band : undefined }}
                 class={cn(
                   "flex h-[78px] cursor-pointer flex-col items-center justify-center gap-1 rounded-[6px] bg-muted px-0.5 text-sm font-semibold transition-[background-color,scale] active:scale-95 focus-visible:z-10",
