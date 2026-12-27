@@ -5,6 +5,7 @@ import { LoadingScreen, NotFound } from "~/components/screens"
 import { requireOnboarded, requireUnonboarded } from "~/lib/guards"
 import { readStoredSession, getSupabase } from "~/lib/supabase"
 import { startOutboxSync } from "~/lib/sync"
+import { BottomNav } from "~/components/nav/BottomNav"
 // Home is what people open, so it ships in the first file; other screens load when visited.
 import Log from "~/routes/_app/log"
 
@@ -59,7 +60,8 @@ function AppLayout(props: RouteSectionProps) {
 
   return (
     <Guarded check={requireOnboarded}>
-      <main>{props.children}</main>
+      <main class="pb-20">{props.children}</main>
+      <BottomNav />
     </Guarded>
   )
 }
@@ -93,6 +95,7 @@ export const Router = createRouter({
       children: [
         { path: "/", component: () => <Redirect to="/log" /> },
         { path: "/log", component: Log },
+        { path: "/habits", component: lazy(() => import("~/routes/_app/habits")) },
         { path: "/history", component: lazy(() => import("~/routes/_app/history/index")) },
         { path: "/history/:entryId", component: lazy(() => import("~/routes/_app/history/entry")) },
         { path: "/settings", component: lazy(() => import("~/routes/_app/settings/index")) },
