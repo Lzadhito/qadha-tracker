@@ -25,6 +25,11 @@ export type HabitLogs = Record<string, Record<string, number>>
 export interface HabitStore {
   habits: Habit[]
   logs: HabitLogs
+  // Changes the server does not have yet: "habit:<id>", "gone:<id>" or "log:<day>:<habit id>", each
+  // with a token that changes on every edit, so an edit made while syncing is not taken as sent.
+  pending?: Record<string, string>
+  // The account this copy belongs to; unset until it first syncs.
+  uid?: string
 }
 
 const KEY = "qadha:habits:v1"
@@ -34,40 +39,113 @@ function read(): HabitStore {
     const raw = localStorage.getItem(KEY)
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<HabitStore>
-      return { habits: parsed.habits ?? [], logs: parsed.logs ?? {} }
+      const saved = { habits: parsed.habits ?? [], logs: parsed.logs ?? {} }
+      // Copies from before changes were tracked: nothing says what was uploaded, so send it all.
+      return { ...saved, pending: parsed.pending ?? allPending(saved), uid: parsed.uid }
     }
   } catch {
     // corrupt or unavailable storage: start empty rather than crash the page
   }
-  return { habits: [], logs: {} }
+  return { habits: [], logs: {}, pending: {} }
 }
 
-const [store, setStore] = createSignal<HabitStore>(read())
+function allPending(s: HabitStore): Record<string, string> {
+  const keys = s.habits.map((h) => `habit:${h.id}`)
+  for (const [day, values] of Object.entries(s.logs)) {
+    for (const [id, value] of Object.entries(values)) if (value > 0) keys.push(`log:${day}:${id}`)
+  }
+  return Object.fromEntries(keys.map((key) => [key, "first"]))
+}
+
+// `current` is the truth; the signal only tells the screen. Solid applies signal writes later, so
+// two changes in a row that read the signal would lose the first.
+let current = read()
+const [store, setStore] = createSignal<HabitStore>(current)
 
 export function useHabitStore() {
   return store
 }
 
+// For code outside the screen.
+export function currentHabits(): HabitStore {
+  return current
+}
+
 let onChange: (() => void) | undefined
 
-// One listener (the sync). Called after every change, not for the first load.
+// One listener (the sync), called after every change made here.
 export function onHabitsChanged(fn: () => void) {
   onChange = fn
 }
 
-// Replaces everything, used when the server copy is loaded.
-export function replaceHabits(next: HabitStore) {
-  commit(next, false)
-}
-
-function commit(next: HabitStore, notify = true) {
+function save(next: HabitStore) {
+  current = next
   setStore(next)
   try {
     localStorage.setItem(KEY, JSON.stringify(next))
   } catch {
     // quota or private mode: the signal still holds the change for this visit
   }
-  if (notify) onChange?.()
+}
+
+// A change made here: saved at once and marked for upload.
+function commit(next: HabitStore, changed: string) {
+  save({ ...next, pending: { ...next.pending, [changed]: crypto.randomUUID() } })
+  onChange?.()
+}
+
+// Marks `sent` as uploaded, except what was edited again meanwhile.
+export function settlePending(sent: Record<string, string>) {
+  const s = current
+  const left = Object.entries(s.pending ?? {}).filter(([key, token]) => sent[key] !== token)
+  save({ ...s, pending: Object.fromEntries(left) })
+}
+
+// Ties the copy to the signed-in account. Another account's copy is dropped, never uploaded.
+export function claimHabits(uid: string) {
+  const s = current
+  if (s.uid === uid) return
+  save(s.uid ? { habits: [], logs: {}, pending: {}, uid } : { ...s, uid })
+}
+
+// On sign-out: keep only what still has to be uploaded when the same account returns.
+export function forgetSyncedHabits() {
+  if (Object.keys(current.pending ?? {}).length === 0) save({ habits: [], logs: {}, pending: {} })
+}
+
+// The server's copy with this phone's unsent changes on top.
+export function withPending(server: HabitStore, local: HabitStore): HabitStore {
+  let habits = [...server.habits]
+  let logs = { ...server.logs }
+  for (const key of Object.keys(local.pending ?? {})) {
+    const [kind, first, id] = key.split(":")
+    if (kind === "gone") {
+      habits = habits.filter((h) => h.id !== first)
+      logs = withoutHabit(logs, first)
+    } else if (kind === "habit") {
+      const mine = local.habits.find((h) => h.id === first)
+      if (!mine) continue
+      habits = habits.some((h) => h.id === first)
+        ? habits.map((h) => (h.id === first ? mine : h))
+        : [...habits, mine]
+    } else {
+      logs[first] = { ...logs[first], [id]: valueOn(local, first, id) }
+    }
+  }
+  return { ...server, habits, logs, pending: local.pending, uid: local.uid }
+}
+
+export function applyServerHabits(server: HabitStore) {
+  save(withPending(server, current))
+}
+
+function withoutHabit(logs: HabitLogs, id: string): HabitLogs {
+  const kept: HabitLogs = {}
+  for (const [day, values] of Object.entries(logs)) {
+    const rest = Object.fromEntries(Object.entries(values).filter(([habitId]) => habitId !== id))
+    if (Object.keys(rest).length) kept[day] = rest
+  }
+  return kept
 }
 
 // Day arithmetic on yyyy-MM-dd keys, done in UTC so the device timezone does not matter.
@@ -141,31 +219,27 @@ export function addHabit(input: NewHabit, today = wibDateKey()): Habit {
     ...(input.kind === "quit" ? { since: today } : {}),
     ...(input.kind === "tasks" ? { weekdays: [...new Set(input.weekdays ?? [])].sort() } : {}),
   }
-  commit({ ...store(), habits: [...store().habits, habit] })
+  commit({ ...current, habits: [...current.habits, habit] }, `habit:${habit.id}`)
   return habit
 }
 
 export function removeHabit(id: string) {
-  const s = store()
-  const logs: HabitLogs = {}
-  for (const [key, day] of Object.entries(s.logs)) {
-    const { [id]: _gone, ...rest } = day
-    if (Object.keys(rest).length) logs[key] = rest
-  }
-  commit({ habits: s.habits.filter((h) => h.id !== id), logs })
+  const s = current
+  const pending = Object.fromEntries(Object.entries(s.pending ?? {}).filter(([key]) => !key.endsWith(`:${id}`)))
+  commit({ ...s, habits: s.habits.filter((h) => h.id !== id), logs: withoutHabit(s.logs, id), pending }, `gone:${id}`)
 }
 
 export function setValue(dateKey: string, habitId: string, value: number) {
-  const s = store()
+  const s = current
   const day = { ...s.logs[dateKey], [habitId]: Math.max(0, value) }
-  commit({ ...s, logs: { ...s.logs, [dateKey]: day } })
+  commit({ ...s, logs: { ...s.logs, [dateKey]: day } }, `log:${dateKey}:${habitId}`)
 }
 
 // A slip on a quit habit: the count starts again from today.
 export function restartQuit(habitId: string, today = wibDateKey()) {
-  const s = store()
-  commit({
-    ...s,
-    habits: s.habits.map((h) => (h.id === habitId ? { ...h, since: today } : h)),
-  })
+  const s = current
+  commit(
+    { ...s, habits: s.habits.map((h) => (h.id === habitId ? { ...h, since: today } : h)) },
+    `habit:${habitId}`
+  )
 }
