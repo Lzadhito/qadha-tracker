@@ -104,4 +104,26 @@ test.describe("a new deploy", () => {
     await expect(app.homeTitle()).toBeVisible()
     expect(await page.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.waiting ?? null)).toBeNull()
   })
+
+  test("is applied at once on a page this build does not have", async ({ app, page }, testInfo) => {
+    const port = 4400 + testInfo.workerIndex
+    server = spawn("bun", ["scripts/serve.mjs"], { env: { ...process.env, SERVE_DIR: dir, PORT: String(port) } })
+    const url = `http://localhost:${port}/`
+    await expect.poll(() => fetch(url).then((r) => r.ok, () => false)).toBe(true)
+
+    await page.goto(url)
+    await expect(app.homeTitle()).toBeVisible()
+    await page.evaluate(() => navigator.serviceWorker.ready)
+    await page.reload() // now controlled by the first worker
+
+    appendFileSync(join(dir, "sw.js"), "\n// next deploy")
+    let loads = 0
+    page.on("load", () => loads++)
+    await page.goto(`${url}a-page-from-the-next-deploy`)
+    await expect.poll(() => loads).toBe(2)
+    await expect(page.getByText(app.t("common.notFound"))).toBeVisible()
+    expect(await page.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.waiting ?? null)).toBeNull()
+    await page.waitForTimeout(1000)
+    expect(loads).toBe(2) // no reload loop when the page really does not exist
+  })
 })

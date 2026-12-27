@@ -1,6 +1,7 @@
 import { onSettled, Show } from "solid-js"
 import type { JSX } from "@solidjs/web"
 import { ArrowLeft } from "@lucide/solid"
+import { updateWhileNotFound } from "~/lib/app-update"
 import { t } from "~/lib/i18n"
 import { Button, buttonVariants } from "./ui/button"
 import { Skeleton } from "./ui/surface"
@@ -54,6 +55,7 @@ export function ErrorScreen(props: { error: unknown }) {
 }
 
 export function NotFound() {
+  onSettled(updateWhileNotFound)
   return (
     <div class="mx-auto max-w-sm space-y-4 px-5 py-20 text-center">
       <h1 class="text-2xl font-bold">404</h1>

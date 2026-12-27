@@ -1,8 +1,7 @@
 import { createSignal, Errored, lazy, Loading, onSettled, Show } from "solid-js"
 import { render } from "@solidjs/web"
-import { registerSW } from "virtual:pwa-register"
 import { ErrorScreen, LoadingScreen } from "~/components/screens"
-import { t } from "~/lib/i18n"
+import { registerWorker } from "~/lib/app-update"
 import { Router } from "~/router"
 import "./app.css"
 
@@ -19,22 +18,6 @@ function DeferredToaster() {
       </Loading>
     </Show>
   )
-}
-
-// A new deploy waits (registerType "prompt") until the user taps Reload, so the page never swaps
-// builds under an in-progress log.
-function registerWorker() {
-  if (import.meta.env.DEV) return
-  const update = registerSW({
-    onNeedRefresh() {
-      import("solid-sonner").then(({ toast }) =>
-        toast(t("common.updateAvailable"), {
-          duration: Infinity,
-          action: { label: t("common.reload"), onClick: () => update(true) },
-        })
-      )
-    },
-  })
 }
 
 render(
