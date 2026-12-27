@@ -1,6 +1,6 @@
 -- Shared habits: a group (family, spouse) can share some habits. Anyone in the group can mark a
--- shared habit done for a day; only the habit's owner can edit or remove it.
--- Not applied to any database yet.
+-- shared habit done for a day (one value per habit per day, shared by the group); only the habit's
+-- owner can edit or remove it. Needs 09_habits.sql first. Not applied to any database yet.
 
 CREATE TABLE IF NOT EXISTS "habit_groups" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -58,11 +58,20 @@ CREATE POLICY "habit_group_members_select" ON "habit_group_members" FOR SELECT U
 CREATE POLICY "habit_group_members_insert" ON "habit_group_members" FOR INSERT WITH CHECK (user_id = auth.uid() AND EXISTS (SELECT 1 FROM habit_groups g WHERE g.id = group_id AND g.created_by = auth.uid()));
 CREATE POLICY "habit_group_members_delete" ON "habit_group_members" FOR DELETE USING (user_id = auth.uid());
 
--- Habits: the owner writes; the group reads.
+-- Habits: the owner writes; the group reads. Policies read the habit row itself, not a lookup of
+-- the habits table, so an INSERT ... RETURNING can see the row it just wrote.
 DROP POLICY IF EXISTS "habits_self_select" ON "habits";
-CREATE POLICY "habits_select" ON "habits" FOR SELECT USING (public.is_habit_visible(id));
-CREATE POLICY "habits_self_update" ON "habits" FOR UPDATE USING (auth.uid() = "user_id") WITH CHECK (auth.uid() = "user_id" AND (group_id IS NULL OR public.is_habit_group_member(group_id)));
-CREATE POLICY "habits_self_insert_group" ON "habits" FOR INSERT WITH CHECK (group_id IS NULL OR public.is_habit_group_member(group_id));
+DROP POLICY IF EXISTS "habits_self_update" ON "habits";
+DROP POLICY IF EXISTS "habits_self_insert" ON "habits";
+CREATE POLICY "habits_select" ON "habits" FOR SELECT USING (
+	auth.uid() = "user_id" OR (group_id IS NOT NULL AND public.is_habit_group_member(group_id))
+);
+CREATE POLICY "habits_insert" ON "habits" FOR INSERT WITH CHECK (
+	auth.uid() = "user_id" AND (group_id IS NULL OR public.is_habit_group_member(group_id))
+);
+CREATE POLICY "habits_update" ON "habits" FOR UPDATE USING (auth.uid() = "user_id") WITH CHECK (
+	auth.uid() = "user_id" AND (group_id IS NULL OR public.is_habit_group_member(group_id))
+);
 
 -- Logs: anyone who can see the habit can mark it done that day.
 DROP POLICY IF EXISTS "habit_logs_self_select" ON "habit_logs";
