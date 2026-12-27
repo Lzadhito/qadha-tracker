@@ -49,7 +49,10 @@
     "day_other": "{{count}} hari"
   },
   "nav": {
-    "settings": "Pengaturan"
+    "settings": "Pengaturan",
+    "label": "Navigasi utama",
+    "qadha": "Qadha",
+    "habits": "Habit"
   },
   "log": {
     "title": "Catatan Harian",
@@ -261,5 +264,43 @@
     "viewHistory": "Lihat riwayat",
     "previous": "Bulan sebelumnya",
     "next": "Bulan berikutnya"
+  },
+  "habits": {
+    "title": "Habit",
+    "empty": "Belum ada habit. Tambahkan satu yang ingin kamu jaga.",
+    "add": "Tambah habit",
+    "pickKind": "Pilih jenis habit",
+    "name": "Nama habit",
+    "save": "Simpan",
+    "target": "Target per hari",
+    "days": "Hari",
+    "less": "Kurangi",
+    "more": "Tambah",
+    "doneToday": "Sudah hari ini",
+    "markDone": "Tandai selesai",
+    "notToday": "Tidak untuk hari ini",
+    "streak": "{{count}} hari beruntun",
+    "clean": "{{count}} hari bebas",
+    "slip": "Catat kambuh",
+    "remove": "Hapus habit",
+    "countSum": "{{value}} dari {{target}}",
+    "kind": {
+      "check": "Ceklis",
+      "count": "Hitungan",
+      "quit": "Bebas dari",
+      "tasks": "Tugas per hari"
+    },
+    "kindHint": {
+      "check": "Ya atau tidak setiap hari",
+      "count": "Angka yang dicapai tiap hari",
+      "quit": "Hitung hari sejak terakhir kambuh",
+      "tasks": "Tugas yang jatuh di hari tertentu"
+    },
+    "examples": {
+      "check": "Baca Al-Qur'an|Shalat dhuha|Baca buku",
+      "count": "Dzikir|Sedekah|Halaman buku",
+      "quit": "Rokok|Game|Gula",
+      "tasks": "Beresin kamar|Kamar mandi|Halaman belakang"
+    }
   }
 }

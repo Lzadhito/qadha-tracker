@@ -49,7 +49,10 @@
     "day_other": "{{count}} days"
   },
   "nav": {
-    "settings": "Settings"
+    "settings": "Settings",
+    "label": "Main navigation",
+    "qadha": "Qadha",
+    "habits": "Habits"
   },
   "log": {
     "title": "Daily Log",
@@ -261,5 +264,43 @@
     "viewHistory": "View history",
     "previous": "Previous month",
     "next": "Next month"
+  },
+  "habits": {
+    "title": "Habits",
+    "empty": "No habits yet. Add one you want to keep up.",
+    "add": "Add habit",
+    "pickKind": "Pick a habit type",
+    "name": "Habit name",
+    "save": "Save",
+    "target": "Target per day",
+    "days": "Days",
+    "less": "Decrease",
+    "more": "Increase",
+    "doneToday": "Done today",
+    "markDone": "Mark done",
+    "notToday": "Not due today",
+    "streak": "{{count}} day streak",
+    "clean": "{{count}} clean days",
+    "slip": "Log a slip",
+    "remove": "Remove habit",
+    "countSum": "{{value}} of {{target}}",
+    "kind": {
+      "check": "Check",
+      "count": "Count",
+      "quit": "Free from",
+      "tasks": "Daily chores"
+    },
+    "kindHint": {
+      "check": "Done or not each day",
+      "count": "A number reached each day",
+      "quit": "Count the days since the last slip",
+      "tasks": "Chores due on certain days"
+    },
+    "examples": {
+      "check": "Read Qur'an|Dhuha prayer|Read a book",
+      "count": "Dhikr|Charity|Book pages",
+      "quit": "Smoking|Gaming|Sugar",
+      "tasks": "Tidy the room|Bathroom|Backyard"
+    }
   }
 }
