@@ -1,4 +1,5 @@
 import { getSupabase } from "./supabase"
+import { forgetSyncedHabits } from "./habits"
 import { clearCachedRemaining } from "./queries/use-remaining"
 
 export async function getSession() {
@@ -33,6 +34,7 @@ export async function signInWithGoogle() {
 
 export async function signOut() {
   clearCachedRemaining()
+  forgetSyncedHabits()
   const supabase = await getSupabase()
   const { error } = await supabase.auth.signOut()
   return { error }

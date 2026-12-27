@@ -1,42 +1,38 @@
+import type { SupabaseClient } from "@supabase/supabase-js"
 import { getSupabase, readStoredSession } from "~/lib/supabase"
+import { t } from "~/lib/i18n"
 import {
+  applyServerHabits,
+  claimHabits,
+  currentHabits,
   onHabitsChanged,
-  replaceHabits,
-  useHabitStore,
+  settlePending,
+  valueOn,
   type Habit,
-  type HabitGroup,
   type HabitStore,
 } from "~/lib/habits"
 
-// Keeps the habit tracker on this device and in Supabase the same. The phone stays the working copy:
-// changes are saved locally at once and pushed a moment later. Pulling replaces the phone's copy with
-// the server's when the server has anything; a phone with habits and an empty server uploads them
-// instead, so habits made before signing in carry over.
-//
-// Shared habits: each phone pushes only the habits it owns. Logs on shared habits are last-writer-wins:
-// the phone writes its own copy of each day it can see.
+// Keeps the habit tracker on this device and in Supabase the same. Every change is saved here first
+// and marked as pending. A sync sends only the pending changes, then loads the server's copy with
+// whatever is still pending on top, so nothing made offline is overwritten.
 
-const PUSH_DELAY_MS = 800
+const REQUEST_TIMEOUT_MS = 20_000
+const PUSH_DELAY_MS = 500
+const PAGE = 1000 // Supabase returns at most this many rows per request
 
-let pulled = false
-let pushTimer: ReturnType<typeof setTimeout> | undefined
-let pushing: Promise<void> = Promise.resolve()
+let timer: ReturnType<typeof setTimeout> | undefined
+let running: Promise<void> | undefined
+let again = false
 
 interface HabitRow {
   id: string
-  user_id: string
   name: string
   kind: Habit["kind"]
   target: number | null
   since: string | null
   weekdays: number[]
+  user_id: string
   group_id: string | null
-}
-
-interface LogRow {
-  habit_id: string
-  day: string
-  value: number
 }
 
 interface GroupRow {
@@ -46,7 +42,12 @@ interface GroupRow {
   created_by: string
 }
 
-// Rebuilds the local store from server rows. Exported for tests.
+interface LogRow {
+  habit_id: string
+  day: string
+  value: number
+}
+
 export function fromRows(habits: HabitRow[], logs: LogRow[], groups: GroupRow[] = [], uid = ""): HabitStore {
   const out: HabitStore = { habits: [], logs: {}, groups: [] }
   for (const h of habits) {
@@ -73,119 +74,174 @@ export function fromRows(habits: HabitRow[], logs: LogRow[], groups: GroupRow[] 
   return out
 }
 
-async function userId(): Promise<string | undefined> {
-  return readStoredSession()?.user.id
-}
-
-// Loads the server copy once per visit. Offline it just leaves the phone's copy in use.
-export async function syncHabits(): Promise<void> {
-  if (pulled) return
-  const uid = await userId()
-  if (!uid) return
-  const supabase = await getSupabase()
-  const [habits, logs, groups] = await Promise.all([
-    supabase.from("habits").select("id, user_id, name, kind, target, since, weekdays, group_id"),
-    supabase.from("habit_logs").select("habit_id, day, value"),
-    supabase.from("habit_groups").select("id, name, invite_code, created_by"),
-  ])
-  if (habits.error || logs.error || groups.error) return
-
-  const remoteHabits = (habits.data ?? []) as HabitRow[]
-  const remoteGroups = (groups.data ?? []) as GroupRow[]
-  const local = useHabitStore()()
-  if (remoteHabits.length > 0 || remoteGroups.length > 0) {
-    replaceHabits(fromRows(remoteHabits, (logs.data ?? []) as LogRow[], remoteGroups, uid))
-  } else if (local.habits.length > 0) {
-    await push(local)
+// Safe to call often: calls during a sync cause one more afterwards. Failures keep the pending
+// changes for the next call.
+export function syncHabits(): Promise<void> {
+  if (running) {
+    again = true
+    return running
   }
-  pulled = true
-  onHabitsChanged(schedulePush)
+  running = (async () => {
+    do {
+      again = false
+      await syncOnce()
+    } while (again)
+  })().finally(() => {
+    running = undefined
+  })
+  return running
 }
 
-// After joining or creating a group, load the server copy again.
-export async function refreshHabits(): Promise<void> {
-  pulled = false
-  await syncHabits()
+// Syncs now, after changes, and when the app comes back online or into view.
+export function startHabitSync(): () => void {
+  const uid = readStoredSession()?.user.id
+  if (uid) claimHabits(uid)
+  const run = () => {
+    syncHabits().catch(() => {
+      // offline or Supabase paused: the changes stay pending
+    })
+  }
+  const onVisible = () => {
+    if (document.visibilityState === "visible") run()
+  }
+  onHabitsChanged(() => {
+    clearTimeout(timer)
+    timer = setTimeout(run, PUSH_DELAY_MS)
+  })
+  window.addEventListener("online", run)
+  document.addEventListener("visibilitychange", onVisible)
+  run()
+  return () => {
+    window.removeEventListener("online", run)
+    document.removeEventListener("visibilitychange", onVisible)
+  }
+}
+
+async function syncOnce(): Promise<void> {
+  const supabase = await getSupabase()
+  // Without a live session requests run as anon: reads come back empty and writes are refused,
+  // which would look like an emptied server.
+  const { data } = await supabase.auth.getSession()
+  const uid = data.session?.user.id
+  if (!uid) return
+  claimHabits(uid)
+  await sendPending(supabase, uid)
+  const server = await load(supabase, uid)
+  // Signed out or switched account while loading
+  if (readStoredSession()?.user.id === uid) applyServerHabits(server)
+}
+
+const timeout = () => AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+
+async function load(supabase: SupabaseClient, uid: string): Promise<HabitStore> {
+  const { data: habits, error } = await supabase
+    .from("habits")
+    .select("id, user_id, name, kind, target, since, weekdays, group_id")
+    .order("created_at")
+    .abortSignal(timeout())
+  if (error) throw error
+  const logs: LogRow[] = []
+  for (;;) {
+    const { data, error: logError } = await supabase
+      .from("habit_logs")
+      .select("habit_id, day, value")
+      .order("day")
+      .order("habit_id")
+      .range(logs.length, logs.length + PAGE - 1)
+      .abortSignal(timeout())
+    if (logError) throw logError
+    logs.push(...(data as LogRow[]))
+    if (data.length < PAGE) break
+  }
+  const { data: groups, error: groupError } = await supabase
+    .from("habit_groups")
+    .select("id, name, invite_code, created_by")
+    .order("created_at")
+    .abortSignal(timeout())
+  if (groupError) throw groupError
+  return fromRows(habits as HabitRow[], logs, groups as GroupRow[], uid)
 }
 
 export async function createGroup(name: string): Promise<void> {
   const supabase = await getSupabase()
-  const { data, error } = await supabase
-    .from("habit_groups")
-    .insert({ name: name.trim() })
-    .select("id")
-    .single()
+  const { data, error } = await supabase.from("habit_groups").insert({ name: name.trim() }).select("id").single()
   if (error) throw error
   const { error: memberError } = await supabase.from("habit_group_members").insert({ group_id: data.id })
-  if (memberError) throw memberError
-  await refreshHabits()
+  if (memberError) {
+    // Without a member the group cannot hold habits, so do not leave it behind.
+    await supabase.from("habit_groups").delete().eq("id", data.id)
+    throw memberError
+  }
+  await syncHabits()
 }
 
 export async function joinGroup(code: string): Promise<void> {
   const supabase = await getSupabase()
   const { error } = await supabase.rpc("join_habit_group", { code: code.trim().toUpperCase() })
   if (error) throw error
-  await refreshHabits()
+  await syncHabits()
 }
 
-function schedulePush() {
-  clearTimeout(pushTimer)
-  pushTimer = setTimeout(() => {
-    pushing = pushing.then(() => push(useHabitStore()()))
-  }, PUSH_DELAY_MS)
-}
+async function sendPending(supabase: SupabaseClient, uid: string): Promise<void> {
+  const s = currentHabits()
+  const pending = Object.entries(s.pending ?? {})
+  const of = (kind: string) => pending.filter(([key]) => key.startsWith(`${kind}:`))
 
-// Writes this phone's part: its own habits, and its copy of the day logs on every habit it can see.
-async function push(s: HabitStore): Promise<void> {
-  const uid = await userId()
-  if (!uid) return
-  const supabase = await getSupabase()
+  // Habits go before their logs, which refer to them.
+  await sendRows(of("habit"), (key) => {
+    const h = s.habits.find((habit) => `habit:${habit.id}` === key)
+    return h && habitRow(h, uid)
+  }, (rows) => supabase.from("habits").upsert(rows).abortSignal(timeout()))
 
-  const mine = s.habits.filter((h) => (h.ownerId ?? uid) === uid)
-  const mineIds = mine.map((h) => h.id)
-  const sharedOthers = s.habits.filter((h) => (h.ownerId ?? uid) !== uid).map((h) => h.id)
+  await sendRows(of("log"), (key) => {
+    const [, day, habit_id] = key.split(":")
+    return { habit_id, user_id: uid, day, value: valueOn(s, day, habit_id) }
+  }, (rows) => supabase.from("habit_logs").upsert(rows, { onConflict: "habit_id,day" }).abortSignal(timeout()))
 
-  if (mine.length > 0) {
-    const { error } = await supabase.from("habits").upsert(
-      mine.map((h) => ({
-        id: h.id,
-        user_id: uid,
-        name: h.name,
-        kind: h.kind,
-        target: h.target ?? null,
-        since: h.since ?? null,
-        weekdays: h.kind === "tasks" ? (h.weekdays ?? []) : [],
-        group_id: h.groupId ?? null,
-      }))
-    )
+  const gone = of("gone")
+  if (gone.length > 0) {
+    const ids = gone.map(([key]) => key.slice("gone:".length))
+    const { error } = await supabase.from("habits").delete().in("id", ids).abortSignal(timeout())
     if (error) throw error
-  }
-
-  // Habits this phone made and no longer has are removed from the server.
-  const drop = supabase.from("habits").delete().eq("user_id", uid)
-  const { error: dropErr } = await (mineIds.length > 0 ? drop.not("id", "in", `(${mineIds.join(",")})`) : drop)
-  if (dropErr) throw dropErr
-
-  // Logs: replace this phone's view of its own habits and of the shared ones it did not make.
-  const ownLogTargets = [...mineIds]
-  if (ownLogTargets.length > 0) {
-    const { error } = await supabase.from("habit_logs").delete().in("habit_id", ownLogTargets)
-    if (error) throw error
-  }
-  if (sharedOthers.length > 0) {
-    const { error } = await supabase.from("habit_logs").delete().eq("user_id", uid).in("habit_id", sharedOthers)
-    if (error) throw error
-  }
-
-  const logRows = Object.entries(s.logs).flatMap(([day, values]) =>
-    Object.entries(values)
-      .filter(([, value]) => value > 0)
-      .map(([habit_id, value]) => ({ habit_id, user_id: uid, day, value }))
-  )
-  if (logRows.length > 0) {
-    const { error } = await supabase.from("habit_logs").upsert(logRows, { onConflict: "habit_id,day" })
-    if (error) throw error
+    settlePending(Object.fromEntries(gone))
   }
 }
 
+function habitRow(h: Habit, uid: string) {
+  return {
+    id: h.id,
+    user_id: uid,
+    name: h.name,
+    kind: h.kind,
+    target: h.target ?? null,
+    since: h.since ?? null,
+    weekdays: h.weekdays ?? [],
+    group_id: h.groupId ?? null,
+  }
+}
 
+// Postgres class 22 (data) / 23 (constraint, such as a habit deleted on another phone) and 42501
+// (not allowed): sending again can never succeed.
+function isRejected(error: { code?: string }): boolean {
+  return /^2[23]|^42501$/.test(error.code ?? "")
+}
+
+async function sendRows<Row>(
+  entries: [string, string][],
+  toRow: (key: string) => Row | undefined,
+  send: (rows: Row[]) => PromiseLike<{ error: { code?: string } | null }>
+): Promise<void> {
+  if (entries.length === 0) return
+  const rows = entries.flatMap(([key]) => toRow(key) ?? [])
+  const { error } = rows.length > 0 ? await send(rows) : { error: null }
+  if (!error) return settlePending(Object.fromEntries(entries))
+  if (!isRejected(error)) throw error
+  if (entries.length > 1) {
+    // One bad row refuses the whole request, so find it by sending them one by one.
+    for (const entry of entries) await sendRows([entry], toRow, send)
+    return
+  }
+  settlePending(Object.fromEntries(entries))
+  const { toast } = await import("solid-sonner")
+  toast.error(t("common.syncRejected"))
+}

@@ -22,7 +22,7 @@ import {
   type HabitStore,
 } from "~/lib/habits"
 import { locale, t } from "~/lib/i18n"
-import { createGroup, joinGroup, syncHabits } from "~/lib/habit-sync"
+import { createGroup, joinGroup, startHabitSync } from "~/lib/habit-sync"
 import { readStoredSession } from "~/lib/supabase"
 import { toast } from "solid-sonner"
 import { wibDateKey } from "~/lib/wib"
@@ -108,7 +108,7 @@ function HabitCard(props: { habit: Habit; store: HabitStore; today: string; me?:
         </Show>
       </div>
       <Progress habit={props.habit} store={props.store} today={props.today} />
-      <Show when={props.habit.kind === "quit"}>
+      <Show when={props.habit.kind === "quit" && mine()}>
         <Button variant="outline" onClick={() => restartQuit(props.habit.id, props.today)}>
           <RotateCcw />
           {t("habits.slip")}
@@ -310,12 +310,17 @@ function Groups(props: { groups: HabitGroup[] }) {
 export default function Habits() {
   const store = useHabitStore()
   const [adding, setAdding] = createSignal(false)
-  const today = wibDateKey()
+  // The app can stay open past midnight.
+  const [today, setToday] = createSignal(wibDateKey())
   const me = readStoredSession()?.user.id
   onSettled(() => {
-    syncHabits().catch(() => {
-      // offline or Supabase paused: the phone's copy stays in use and the next visit tries again
-    })
+    const refresh = () => setToday(wibDateKey())
+    document.addEventListener("visibilitychange", refresh)
+    const stopSync = startHabitSync()
+    return () => {
+      document.removeEventListener("visibilitychange", refresh)
+      stopSync()
+    }
   })
 
   return (
@@ -324,7 +329,7 @@ export default function Habits() {
 
       <Show when={store().habits.length > 0} fallback={<p class="text-muted-foreground">{t("habits.empty")}</p>}>
         <div class="space-y-3">
-          <For each={store().habits}>{(habit) => <HabitCard habit={habit} store={store()} today={today} me={me} />}</For>
+          <For each={store().habits}>{(habit) => <HabitCard habit={habit} store={store()} today={today()} me={me} />}</For>
         </div>
       </Show>
 
