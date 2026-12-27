@@ -1,10 +1,19 @@
 import { describe, expect, it } from "vitest"
 import {
   addDays,
+  addHabit,
+  amountOf,
+  choreOn,
   cleanDays,
+  currentHabits,
+  dayProgress,
   daysBetween,
   isDue,
+  isDone,
+  restartQuit,
   streakOf,
+  toggleItem,
+  updateHabit,
   weekdayOf,
   withPending,
   type Habit,
@@ -123,5 +132,69 @@ describe("withPending", () => {
     const merged = withPending(server, local(["gone:b"], { habits: [check] }))
     expect(merged.habits).toEqual([check])
     expect(merged.logs).toEqual({ "2026-12-26": { a: 1 } })
+  })
+})
+
+describe("checklists", () => {
+  const list: Habit = { id: "l", name: "Dzikir", kind: "check", items: ["Pagi", "Petang"] }
+
+  it("is done once every item is ticked", () => {
+    const one = toggleItem(0, 1)
+    expect(amountOf(list, one)).toEqual({ done: 1, of: 2 })
+    expect(isDone(list, one)).toBe(false)
+    expect(isDone(list, toggleItem(one, 0))).toBe(true)
+    expect(toggleItem(one, 1)).toBe(0)
+  })
+})
+
+describe("dayProgress", () => {
+  it("averages what is due and leaves out the rest", () => {
+    const s: HabitStore = {
+      habits: [check, count, chores, { id: "q", name: "Rokok", kind: "quit", since: "2026-12-01" }],
+      logs: { "2026-12-27": { a: 1, b: 9 }, "2026-12-28": { b: 1 } },
+    }
+    expect(dayProgress(s, "2026-12-27")).toBe(1) // Sunday: no chore, and more than the target is still 1
+    expect(dayProgress(s, "2026-12-28")).toBeCloseTo(1 / 9)
+    expect(dayProgress({ habits: [chores], logs: {} }, "2026-12-27")).toBeUndefined()
+  })
+})
+
+describe("chores", () => {
+  it("has its own text per weekday, or the habit's name for older habits", () => {
+    const week: Habit = { ...chores, chores: { 1: "Kamar mandi" } }
+    expect(choreOn(week, "2026-12-28")).toBe("Kamar mandi")
+    expect(choreOn(chores, "2026-12-28")).toBe("Beresin kamar")
+  })
+})
+
+describe("saving a habit", () => {
+  const today = "2026-12-27"
+
+  it("keeps only what its kind uses", () => {
+    const extra = { target: 5, unit: " menit ", items: ["a", " "], weekdays: [1], chores: { 2: " Dapur ", 3: "" }, since: "2026-12-01" }
+    const saved = (kind: Habit["kind"]) => {
+      const { id: _, ...rest } = addHabit({ name: " X ", kind, ...extra }, today)
+      return rest
+    }
+    expect(saved("check")).toEqual({ name: "X", kind: "check", items: ["a"], weekdays: [1] })
+    expect(saved("count")).toEqual({ name: "X", kind: "count", target: 5, unit: "menit", weekdays: [1] })
+    expect(saved("quit")).toEqual({ name: "X", kind: "quit", since: "2026-12-01" })
+    expect(saved("tasks")).toEqual({ name: "X", kind: "tasks", chores: { 2: "Dapur" }, weekdays: [2] })
+  })
+
+  it("moves the days of a chore habit along with its chores", () => {
+    const { id } = addHabit({ name: "Rumah", kind: "tasks", chores: { 1: "Dapur" } }, today)
+    updateHabit(id, { chores: { 1: "", 4: "Teras" } }, today)
+    expect(currentHabits().habits.find((h) => h.id === id)).toMatchObject({ weekdays: [4], chores: { 4: "Teras" } })
+    expect(currentHabits().pending).toHaveProperty([`habit:${id}`])
+  })
+
+  it("can take back starting again", () => {
+    const { id } = addHabit({ name: "Rokok", kind: "quit", since: "2026-01-01" }, today)
+    const since = () => currentHabits().habits.find((h) => h.id === id)!.since
+    restartQuit(id, "2026-02-01")
+    expect(since()).toBe("2026-02-01")
+    restartQuit(id, "2026-01-01")
+    expect(since()).toBe("2026-01-01")
   })
 })

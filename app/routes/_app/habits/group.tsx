@@ -1,0 +1,180 @@
+import { createSignal, For, Match, onSettled, Show, Switch } from "solid-js"
+import { useNavigate, useParams } from "@solidjs/router"
+import { Plus } from "@lucide/solid"
+import { HabitArt } from "~/components/habits/art"
+import { Avatar, BackButton, MemberBar, peopleOf, tintAt, TickButton, type Person, type Tint } from "~/components/habits/parts"
+import { InviteSheet, NameForm } from "~/components/habits/sheets"
+import { CheckRow, CountCard, HabitName, ItemTiles } from "~/components/habits/views"
+import { NotFound } from "~/components/screens"
+import { Button } from "~/components/ui/button"
+import { startHabitSync } from "~/lib/habit-sync"
+import {
+  addDays,
+  amountOf,
+  choreOn,
+  cleanDays,
+  isDone,
+  isDue,
+  setValue,
+  useHabitStore,
+  valueOn,
+  weekdayOf,
+  type Habit,
+  type HabitGroup,
+  type HabitStore,
+} from "~/lib/habits"
+import { t } from "~/lib/i18n"
+import { readStoredSession } from "~/lib/supabase"
+import { weekdayName } from "~/lib/weekdays"
+import { wibDateKey } from "~/lib/wib"
+
+// One row per member, for a habit everyone does themselves.
+function EachCard(props: { habit: Habit; tint: Tint; people: Person[]; me?: string; store: HabitStore; today: string }) {
+  const amount = (person: Person) => {
+    const store = person.id === props.me ? props.store : { ...props.store, logs: props.store.others?.[person.id] ?? {} }
+    return amountOf(props.habit, valueOn(store, props.today, props.habit.id))
+  }
+  return (
+    <section class="rounded-[18px] px-3.5 pt-3 pb-2" style={{ background: props.tint.fill }}>
+      <div class="flex items-baseline justify-between gap-3">
+        <HabitName name={props.habit.name} class="text-[17px]" />
+        <Show when={props.habit.kind === "count"}>
+          <span class="shrink-0 text-sm">
+            {props.habit.target} {props.habit.unit}
+          </span>
+        </Show>
+      </div>
+      <ul>
+        <For each={props.people}>
+          {(person) => <MemberBar person={person} done={amount(person).done} of={amount(person).of} />}
+        </For>
+      </ul>
+    </section>
+  )
+}
+
+// This week's chores from today on; only today's can be ticked.
+function ChoresCard(props: { habit: Habit; tint: Tint; people: Person[]; store: HabitStore; today: string }) {
+  const days = () => [0, 1, 2, 3, 4, 5, 6].map((n) => addDays(props.today, n)).filter((day) => isDue(props.habit, day))
+  return (
+    <section class="rounded-[18px] px-3.5 pt-3 pb-1.5" style={{ background: props.tint.fill }}>
+      <HabitName name={props.habit.name} class="text-[17px]" />
+      <ul>
+        <For each={days()}>
+          {(day) => {
+            const person = () => props.people.find((p) => p.id === props.habit.who?.[weekdayOf(day)])
+            return (
+              <li class="flex h-[46px] items-center gap-2.5">
+                <b class="w-9">{weekdayName(weekdayOf(day), "short")}</b>
+                <span class="min-w-0 flex-1 truncate">{choreOn(props.habit, day)}</span>
+                <Show when={person()}>
+                  {(p) => (
+                    <>
+                      <span class="sr-only">{p().label}</span>
+                      <Avatar person={p()} />
+                    </>
+                  )}
+                </Show>
+                <TickButton
+                  checked={isDone(props.habit, valueOn(props.store, day, props.habit.id))}
+                  label={choreOn(props.habit, day)}
+                  disabled={day !== props.today}
+                  onChange={(checked) => setValue(day, props.habit.id, checked ? 1 : 0)}
+                />
+              </li>
+            )
+          }}
+        </For>
+      </ul>
+    </section>
+  )
+}
+
+function Group(props: { group: HabitGroup }) {
+  const navigate = useNavigate()
+  const store = useHabitStore()
+  const [today, setToday] = createSignal(wibDateKey())
+  const [inviting, setInviting] = createSignal(false)
+  const me = readStoredSession()?.user.id
+  onSettled(() => {
+    const refresh = () => setToday(wibDateKey())
+    document.addEventListener("visibilitychange", refresh)
+    const stopSync = startHabitSync()
+    return () => {
+      document.removeEventListener("visibilitychange", refresh)
+      stopSync()
+    }
+  })
+
+  const people = () => peopleOf(props.group, me)
+  const habits = () => store().habits.filter((h) => h.groupId === props.group.id)
+  const unnamed = () => props.group.members?.some((m) => m.id === me && !m.name)
+  const value = (habit: Habit) => valueOn(store(), today(), habit.id)
+  const change = (habit: Habit) => (next: number) => setValue(today(), habit.id, next)
+
+  return (
+    <div class="mx-auto max-w-lg">
+      <div class="relative">
+        <HabitArt scene="group" class="h-[196px]" />
+        <BackButton floating onBack={() => navigate("/habits")} />
+      </div>
+      <div class="space-y-2.5 px-5 pt-3.5">
+        <div class="mb-3.5 flex items-center justify-between gap-3">
+          <h1 class="min-w-0 text-[22px] font-bold break-words">{props.group.name}</h1>
+          <Button variant="secondary" onClick={() => setInviting(true)}>
+            <Plus stroke-width={2.8} />
+            {t("habits.invite")}
+          </Button>
+        </div>
+        <Show when={unnamed()}>
+          <NameForm />
+        </Show>
+        <For each={habits()} fallback={<p class="text-muted-foreground">{t("habits.groupEmpty")}</p>}>
+          {(habit, index) => {
+            const tint = () => tintAt(index())
+            return (
+              <Switch>
+                <Match when={habit.each}>
+                  <EachCard habit={habit} tint={tint()} people={people()} me={me} store={store()} today={today()} />
+                </Match>
+                <Match when={habit.kind === "tasks"}>
+                  <ChoresCard habit={habit} tint={tint()} people={people()} store={store()} today={today()} />
+                </Match>
+                <Match when={habit.kind === "count"}>
+                  <CountCard habit={habit} value={value(habit)} onChange={change(habit)} tint={tint()} wide class="rounded-[18px]" />
+                </Match>
+                <Match when={habit.kind === "quit"}>
+                  <section class="rounded-[18px] px-3.5 py-3" style={{ background: tint().fill }}>
+                    <HabitName name={habit.name} class="text-[17px]" />
+                    <p class="text-sm">
+                      <b class="text-[34px] leading-tight tabular-nums">{cleanDays(habit, today())}</b> {t("habits.inARow")}
+                    </p>
+                  </section>
+                </Match>
+                <Match when={habit.items?.length}>
+                  <ItemTiles habit={habit} value={value(habit)} onChange={change(habit)} />
+                </Match>
+                <Match when={habit.kind === "check"}>
+                  <div class="rounded-[18px] px-3.5 py-1.5" style={{ background: tint().fill }}>
+                    <CheckRow habit={habit} value={value(habit)} onChange={change(habit)} />
+                  </div>
+                </Match>
+              </Switch>
+            )
+          }}
+        </For>
+      </div>
+      <InviteSheet group={inviting() ? props.group : undefined} onClose={() => setInviting(false)} />
+    </div>
+  )
+}
+
+export default function HabitGroupPage() {
+  const params = useParams<{ groupId: string }>()
+  const store = useHabitStore()
+  return (
+    <Show when={store().groups?.find((g) => g.id === params.groupId)} fallback={<NotFound />}>
+      {(group) => <Group group={group()} />}
+    </Show>
+  )
+}

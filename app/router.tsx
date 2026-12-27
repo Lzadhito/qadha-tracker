@@ -1,6 +1,6 @@
 import { createEffect, createMemo, lazy, onSettled, Show } from "solid-js"
 import type { JSX } from "@solidjs/web"
-import { createRouter, useNavigate, type RouteSectionProps } from "@solidjs/router"
+import { createRouter, useLocation, useNavigate, type RouteSectionProps } from "@solidjs/router"
 import { LoadingScreen, NotFound } from "~/components/screens"
 import { requireOnboarded, requireUnonboarded } from "~/lib/guards"
 import { readStoredSession, getSupabase } from "~/lib/supabase"
@@ -31,6 +31,9 @@ function Guarded(props: { check: typeof requireOnboarded; children: JSX.Element 
 
 function AppLayout(props: RouteSectionProps) {
   const navigate = useNavigate()
+  const location = useLocation()
+  // Forms with their own button at the bottom
+  const fullScreen = () => /^\/habits\/(new|[^/]+\/schedule)$/.test(location.pathname)
 
   // The guard lets a stored-but-expired session through without waiting for the refresh; if the
   // refresh really ends the session, bounce to sign-in. Supabase being unreachable also reports
@@ -60,8 +63,10 @@ function AppLayout(props: RouteSectionProps) {
 
   return (
     <Guarded check={requireOnboarded}>
-      <main class="pb-20">{props.children}</main>
-      <BottomNav />
+      <main class={fullScreen() ? undefined : "pb-24"}>{props.children}</main>
+      <Show when={!fullScreen()}>
+        <BottomNav />
+      </Show>
     </Guarded>
   )
 }
@@ -95,7 +100,10 @@ export const Router = createRouter({
       children: [
         { path: "/", component: () => <Redirect to="/log" /> },
         { path: "/log", component: Log },
-        { path: "/habits", component: lazy(() => import("~/routes/_app/habits")) },
+        { path: "/habits", component: lazy(() => import("~/routes/_app/habits/index")) },
+        { path: "/habits/new", component: lazy(() => import("~/routes/_app/habits/new")) },
+        { path: "/habits/:habitId/schedule", component: lazy(() => import("~/routes/_app/habits/schedule")) },
+        { path: "/habits/group/:groupId", component: lazy(() => import("~/routes/_app/habits/group")) },
         { path: "/history", component: lazy(() => import("~/routes/_app/history/index")) },
         { path: "/history/:entryId", component: lazy(() => import("~/routes/_app/history/entry")) },
         { path: "/settings", component: lazy(() => import("~/routes/_app/settings/index")) },
