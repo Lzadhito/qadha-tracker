@@ -1,4 +1,4 @@
-import { expect, test } from "./app"
+import { expect, test, type Prayer } from "./app"
 
 test("opens home with the remaining counts", async ({ app, page }) => {
   await app.openHome()
@@ -142,6 +142,23 @@ test("adjusts the remaining counts from settings", async ({ app, page, supabase 
   expect(supabase.added("fasting_ledger", "adjustment")).toMatchObject([{ amount: 1 }])
   await app.goBack()
   await app.expectRemaining("zuhur", 7)
+})
+
+test("the calendar shows one dot per qadha, and a number past ten", async ({ app, supabase }) => {
+  const seed = (day: string, prayer: Prayer, count: number) => {
+    for (let i = 0; i < count; i++)
+      supabase.seedPrayer({ prayer, entry_type: "qadha", amount: -1, logged_at: `2026-03-${day}T05:00:00Z` })
+  }
+  seed("03", "isya", 1)
+  seed("03", "subuh", 3)
+  seed("04", "zuhur", 10)
+  seed("05", "zuhur", 11)
+  await app.openHome()
+  await app.expectDayCount(3, 4)
+  expect(await app.dayMarks(3)).toEqual(["subuh", "subuh", "subuh", "isya"])
+  expect(await app.dayMarks(4)).toEqual(Array(10).fill("zuhur"))
+  await app.expectDayCount(5, 11)
+  expect(await app.dayMarks(5)).toEqual(["count"])
 })
 
 test("the calendar opens a day's entries and one entry", async ({ app, page, supabase }) => {

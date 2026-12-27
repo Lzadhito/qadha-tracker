@@ -63,30 +63,30 @@ describe("markDays", () => {
   it("marks the WIB day of a qadha and no other", () => {
     const days = marks(entry("a", "subuh", "2026-10-11T22:00:00Z")) // 05:00 WIB on the 12th
     expect([...days.keys()]).toEqual(["2026-10-12"])
-    expect(days.get("2026-10-12")).toEqual({ prayers: new Set(["subuh"]), fasting: false, count: 1 })
+    expect(days.get("2026-10-12")).toEqual(["subuh"])
   })
 
-  it("shows several prayers and a fast together", () => {
+  it("shows several prayers and a fast in prayer order, whatever order they were logged in", () => {
     const days = marks(
-      entry("a", "subuh", "2026-10-12T00:00:00Z"),
-      entry("b", "asar", "2026-10-12T08:00:00Z"),
-      fast("c", "2026-10-12")
+      fast("c", "2026-10-12"),
+      entry("b", "asar", "2026-10-12T00:00:00Z"),
+      entry("a", "subuh", "2026-10-12T08:00:00Z")
     )
-    expect(days.get("2026-10-12")).toEqual({ prayers: new Set(["subuh", "asar"]), fasting: true, count: 3 })
+    expect(days.get("2026-10-12")).toEqual(["subuh", "asar", "fasting"])
   })
 
-  it("shows one line for a prayer made up several times, and counts them all", () => {
+  it("shows one mark each time a prayer was made up", () => {
     const days = marks(...["a", "b", "c", "d"].map((id) => entry(id, "subuh", "2026-10-12T00:00:00Z")))
-    expect(days.get("2026-10-12")).toEqual({ prayers: new Set(["subuh"]), fasting: false, count: 4 })
+    expect(days.get("2026-10-12")).toEqual(["subuh", "subuh", "subuh", "subuh"])
   })
 
   it("counts an entry with a larger amount by its size", () => {
     const days = marks({ ...entry("a", "subuh", "2026-10-12T00:00:00Z"), amount: -2 })
-    expect(days.get("2026-10-12")).toEqual({ prayers: new Set(["subuh"]), fasting: false, count: 2 })
+    expect(days.get("2026-10-12")).toEqual(["subuh", "subuh"])
   })
 
   it("marks a fast without any prayer", () => {
-    expect(marks(fast("a", "2026-10-05")).get("2026-10-05")).toEqual({ prayers: new Set(), fasting: true, count: 1 })
+    expect(marks(fast("a", "2026-10-05")).get("2026-10-05")).toEqual(["fasting"])
   })
 
   it("does not mark a day with only an adjustment", () => {

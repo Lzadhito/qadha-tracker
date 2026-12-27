@@ -58,22 +58,17 @@ export function groupByDay(entries: QadhaEntry[]): Map<string, QadhaEntry[]> {
   return days
 }
 
-export interface DayMarks {
-  prayers: Set<Prayer>
-  fasting: boolean
-  // Qadha done that day, for screen readers. Amounts are stored negative (-1 each), so the size counts.
-  count: number
-}
+export type Mark = Prayer | "fasting"
+const MARKS: Mark[] = ["subuh", "zuhur", "asar", "maghrib", "isya", "fasting"]
 
-export function markDays(days: Map<string, QadhaEntry[]>): Map<string, DayMarks> {
+// One mark per qadha done that day, in prayer order with fasts last, so the length is the day's
+// count. Amounts are stored negative (-1 each), and an entry of -2 is two marks.
+export function markDays(days: Map<string, QadhaEntry[]>): Map<string, Mark[]> {
   return new Map(
-    [...days].map(([day, entries]) => [
-      day,
-      {
-        prayers: new Set(entries.flatMap((e) => (e.prayer ? [e.prayer] : []))),
-        fasting: entries.some((e) => e.obligation === "fasting"),
-        count: entries.reduce((n, e) => n + Math.abs(e.amount), 0),
-      },
-    ])
+    [...days].map(([day, entries]) => {
+      const done = (kind: Mark) =>
+        entries.filter((e) => (e.prayer ?? "fasting") === kind).reduce((n, e) => n + Math.abs(e.amount), 0)
+      return [day, MARKS.flatMap((kind) => Array<Mark>(done(kind)).fill(kind))]
+    })
   )
 }

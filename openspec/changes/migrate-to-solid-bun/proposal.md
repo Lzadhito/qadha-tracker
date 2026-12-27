@@ -9,7 +9,7 @@ The app is moving from React to Solid 2, with Bun as the package manager and scr
 - npm is replaced by Bun for installing packages and running scripts, locally and on Netlify. Vite stays the bundler and Vitest stays the test runner.
 - React, React Router, Radix/shadcn and their helpers are replaced by Solid 2, Solid Router and Kobalte. The app stays a static, client-only PWA on Netlify that talks directly to Supabase.
 - Every existing screen is rewritten once, directly in the chosen "Tombol matahari" design. This absorbs design PR 2 (Qadha page) and PR 3 (other screens). Design PR 1 (colours, font, button shapes, light mode only) ships first in React and its CSS carries over.
-- The prayer button becomes a sun in that prayer's sky colour, and the calendar marks a day with one coloured line per prayer and a moon for fasting, instead of dots or a number.
+- The prayer button becomes a sun in that prayer's sky colour, and the calendar marks a day with one coloured dot per prayer made up and a moon per fast, instead of dots of one colour.
 - Users keep their sign-in, unsynced logs, language and on-device profile when they update. All URLs stay the same.
 - Unused packages are removed: `react-hook-form`, `@hookform/resolvers` and `zod` are never imported, and `shadcn` only supplies one stylesheet.
 
@@ -23,7 +23,7 @@ Out of scope: the habit tracker and bottom navigation (they follow, built in Sol
 
 ### Modified Capabilities
 
-- `qadha-calendar`: a marked day shows which prayers were made up, and whether a fast was, instead of one dot per qadha or a number.
+- `qadha-calendar`: a marked day shows which prayers and fasts were made up and how many, instead of dots of one colour.
 - `qadha-logging`: the `+Qadha` control is a sun-shaped button with a spoken label.
 
 `offline-app-shell`, `pwa-install` and `home-navigation` do not change. They are acceptance criteria for the rewrite.
