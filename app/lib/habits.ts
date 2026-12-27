@@ -17,6 +17,16 @@ export interface Habit {
   since?: string
   // tasks: 0 = Sunday .. 6 = Saturday (WIB)
   weekdays?: number[]
+  // shared: the group it belongs to; ownerId is the user who made it (missing = this phone's own)
+  groupId?: string
+  ownerId?: string
+}
+
+export interface HabitGroup {
+  id: string
+  name: string
+  inviteCode: string
+  createdByMe: boolean
 }
 
 // dateKey -> habit id -> value. A check or task is 1 when done; a count is the amount so far.
@@ -25,6 +35,7 @@ export type HabitLogs = Record<string, Record<string, number>>
 export interface HabitStore {
   habits: Habit[]
   logs: HabitLogs
+  groups?: HabitGroup[]
   // Changes the server does not have yet: "habit:<id>", "gone:<id>" or "log:<day>:<habit id>", each
   // with a token that changes on every edit, so an edit made while syncing is not taken as sent.
   pending?: Record<string, string>
@@ -39,7 +50,7 @@ function read(): HabitStore {
     const raw = localStorage.getItem(KEY)
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<HabitStore>
-      const saved = { habits: parsed.habits ?? [], logs: parsed.logs ?? {} }
+      const saved = { habits: parsed.habits ?? [], logs: parsed.logs ?? {}, groups: parsed.groups ?? [] }
       // Copies from before changes were tracked: nothing says what was uploaded, so send it all.
       return { ...saved, pending: parsed.pending ?? allPending(saved), uid: parsed.uid }
     }
@@ -208,6 +219,7 @@ export interface NewHabit {
   kind: HabitKind
   target?: number
   weekdays?: number[]
+  groupId?: string
 }
 
 export function addHabit(input: NewHabit, today = wibDateKey()): Habit {
@@ -218,6 +230,7 @@ export function addHabit(input: NewHabit, today = wibDateKey()): Habit {
     ...(input.kind === "count" ? { target: Math.max(1, Math.floor(input.target ?? 1)) } : {}),
     ...(input.kind === "quit" ? { since: today } : {}),
     ...(input.kind === "tasks" ? { weekdays: [...new Set(input.weekdays ?? [])].sort() } : {}),
+    ...(input.groupId ? { groupId: input.groupId } : {}),
   }
   commit({ ...current, habits: [...current.habits, habit] }, `habit:${habit.id}`)
   return habit

@@ -31,6 +31,15 @@ interface HabitRow {
   target: number | null
   since: string | null
   weekdays: number[]
+  user_id: string
+  group_id: string | null
+}
+
+interface GroupRow {
+  id: string
+  name: string
+  invite_code: string
+  created_by: string
 }
 
 interface LogRow {
@@ -39,13 +48,15 @@ interface LogRow {
   value: number
 }
 
-export function fromRows(habits: HabitRow[], logs: LogRow[]): HabitStore {
-  const out: HabitStore = { habits: [], logs: {} }
+export function fromRows(habits: HabitRow[], logs: LogRow[], groups: GroupRow[] = [], uid = ""): HabitStore {
+  const out: HabitStore = { habits: [], logs: {}, groups: [] }
   for (const h of habits) {
     out.habits.push({
       id: h.id,
       name: h.name,
       kind: h.kind,
+      ownerId: h.user_id,
+      ...(h.group_id ? { groupId: h.group_id } : {}),
       ...(h.target != null ? { target: h.target } : {}),
       ...(h.since != null ? { since: h.since } : {}),
       ...(h.kind === "tasks" ? { weekdays: h.weekdays } : {}),
@@ -54,6 +65,12 @@ export function fromRows(habits: HabitRow[], logs: LogRow[]): HabitStore {
   for (const l of logs) {
     out.logs[l.day] = { ...out.logs[l.day], [l.habit_id]: l.value }
   }
+  out.groups = groups.map((g) => ({
+    id: g.id,
+    name: g.name,
+    inviteCode: g.invite_code,
+    createdByMe: g.created_by === uid,
+  }))
   return out
 }
 
@@ -109,17 +126,17 @@ async function syncOnce(): Promise<void> {
   if (!uid) return
   claimHabits(uid)
   await sendPending(supabase, uid)
-  const server = await load(supabase)
+  const server = await load(supabase, uid)
   // Signed out or switched account while loading
   if (readStoredSession()?.user.id === uid) applyServerHabits(server)
 }
 
 const timeout = () => AbortSignal.timeout(REQUEST_TIMEOUT_MS)
 
-async function load(supabase: SupabaseClient): Promise<HabitStore> {
+async function load(supabase: SupabaseClient, uid: string): Promise<HabitStore> {
   const { data: habits, error } = await supabase
     .from("habits")
-    .select("id, name, kind, target, since, weekdays")
+    .select("id, user_id, name, kind, target, since, weekdays, group_id")
     .order("created_at")
     .abortSignal(timeout())
   if (error) throw error
@@ -136,7 +153,33 @@ async function load(supabase: SupabaseClient): Promise<HabitStore> {
     logs.push(...(data as LogRow[]))
     if (data.length < PAGE) break
   }
-  return fromRows(habits as HabitRow[], logs)
+  const { data: groups, error: groupError } = await supabase
+    .from("habit_groups")
+    .select("id, name, invite_code, created_by")
+    .order("created_at")
+    .abortSignal(timeout())
+  if (groupError) throw groupError
+  return fromRows(habits as HabitRow[], logs, groups as GroupRow[], uid)
+}
+
+export async function createGroup(name: string): Promise<void> {
+  const supabase = await getSupabase()
+  const { data, error } = await supabase.from("habit_groups").insert({ name: name.trim() }).select("id").single()
+  if (error) throw error
+  const { error: memberError } = await supabase.from("habit_group_members").insert({ group_id: data.id })
+  if (memberError) {
+    // Without a member the group cannot hold habits, so do not leave it behind.
+    await supabase.from("habit_groups").delete().eq("id", data.id)
+    throw memberError
+  }
+  await syncHabits()
+}
+
+export async function joinGroup(code: string): Promise<void> {
+  const supabase = await getSupabase()
+  const { error } = await supabase.rpc("join_habit_group", { code: code.trim().toUpperCase() })
+  if (error) throw error
+  await syncHabits()
 }
 
 async function sendPending(supabase: SupabaseClient, uid: string): Promise<void> {
@@ -173,6 +216,7 @@ function habitRow(h: Habit, uid: string) {
     target: h.target ?? null,
     since: h.since ?? null,
     weekdays: h.weekdays ?? [],
+    group_id: h.groupId ?? null,
   }
 }
 

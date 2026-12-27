@@ -74,3 +74,25 @@ test("does not upload another account's habits", async ({ app, page, supabase })
   await expect(page.getByText("Private")).toHaveCount(0)
   expect(supabase.tables.habits).toHaveLength(0)
 })
+
+test("joins a group by code and marks a shared habit without being able to remove it", async ({ app, page, supabase }) => {
+  supabase.hiddenGroups = [{ id: "g1", name: "Family", invite_code: "ABCD1234", created_by: "spouse" }]
+  supabase.hiddenHabits = [{ ...habit("s1", "Read together"), user_id: "spouse", group_id: "g1" }]
+  await app.openHome()
+  await page.goto("/habits")
+  const code = page.getByRole("textbox", { name: app.t("habits.inviteCode") })
+  const join = page.getByRole("button", { name: app.t("habits.joinGroup"), exact: true })
+
+  await code.fill("WRONG")
+  await join.click()
+  await expect(page.getByText(app.t("habits.groupFailed"))).toBeVisible()
+
+  await code.fill("abcd1234")
+  await join.click()
+  await expect(page.getByRole("heading", { name: "Read together" })).toBeVisible()
+  await expect(page.getByRole("button", { name: app.t("habits.remove") })).toHaveCount(0)
+
+  await page.getByRole("button", { name: app.t("habits.markDone") }).click()
+  await expect.poll(() => supabase.tables.habit_logs).toMatchObject([{ habit_id: "s1", user_id: UID, value: 1 }])
+  expect(supabase.tables.habits).toMatchObject([{ id: "s1", user_id: "spouse" }])
+})

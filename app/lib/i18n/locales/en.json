@@ -301,6 +301,15 @@
       "count": "Dhikr|Charity|Book pages",
       "quit": "Smoking|Gaming|Sugar",
       "tasks": "Tidy the room|Bathroom|Backyard"
-    }
+    },
+    "shareWith": "Share with",
+    "onlyMe": "Only me",
+    "groups": "Groups",
+    "noGroups": "No groups yet. Make one for family or a spouse, then share its code.",
+    "groupFailed": "The group could not be saved. Check your connection and try again.",
+    "groupName": "Group name, e.g. Family",
+    "createGroup": "Create group",
+    "inviteCode": "Invite code",
+    "joinGroup": "Join"
   }
 }
