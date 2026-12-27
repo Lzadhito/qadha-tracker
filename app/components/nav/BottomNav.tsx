@@ -1,12 +1,31 @@
 import { For } from "solid-js"
 import { useLocation } from "@solidjs/router"
-import { ListChecks, Sun } from "@lucide/solid"
+import { SquareCheck } from "@lucide/solid"
 import { t } from "~/lib/i18n"
 import { cn } from "~/lib/utils"
 
+// The arch of a mosque door.
+function Arch(props: { class?: string }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      class={props.class}
+    >
+      <path d="M4 21V11c0-4 4-5 8-9 4 4 8 5 8 9v10" />
+      <path d="M9 21v-6a3 3 0 0 1 6 0v6" />
+    </svg>
+  )
+}
+
 const TABS = [
-  { href: "/log", label: "nav.qadha", icon: Sun },
-  { href: "/habits", label: "nav.habits", icon: ListChecks },
+  { href: "/log", label: "nav.qadha", icon: Arch },
+  { href: "/habits", label: "nav.habits", icon: SquareCheck },
 ] as const
 
 // Fixed to the bottom of every signed-in screen: the qadha log and the habit tracker.
@@ -19,7 +38,7 @@ export function BottomNav() {
       aria-label={t("nav.label")}
       class="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background pb-[env(safe-area-inset-bottom)]"
     >
-      <ul class="mx-auto grid max-w-lg grid-cols-2">
+      <ul class="mx-auto grid max-w-lg grid-cols-2 px-10 pt-1">
         <For each={TABS}>
           {(tab) => {
             const Icon = tab.icon
@@ -29,11 +48,18 @@ export function BottomNav() {
                   href={tab.href}
                   aria-current={current() === tab.href ? "page" : undefined}
                   class={cn(
-                    "flex min-h-14 flex-col items-center justify-center gap-0.5 text-sm font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+                    "flex min-h-16 flex-col items-center justify-center gap-0.5 text-[13px] font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
                     current() === tab.href ? "font-semibold text-secondary-foreground" : "text-muted-foreground"
                   )}
                 >
-                  <Icon class="size-6" />
+                  <span
+                    class={cn(
+                      "grid h-7 w-[50px] place-items-center rounded-full transition-colors",
+                      current() === tab.href && "bg-secondary"
+                    )}
+                  >
+                    <Icon class="size-5" />
+                  </span>
                   {t(tab.label)}
                 </a>
               </li>

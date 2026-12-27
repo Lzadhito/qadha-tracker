@@ -1,40 +1,121 @@
-import { expect, test } from "./app"
+import type { Page } from "@playwright/test"
+import { expect, test, type App } from "./app"
 import { UID } from "./supabase-stub"
 
-test("adds a check habit from its examples and marks it done", async ({ app, page }) => {
+// Thursday
+const TODAY = "2026-03-12"
+const THURSDAY = 4
+
+const habit = (id: string, name: string, more: Record<string, unknown> = {}) => ({
+  id, user_id: UID, name, kind: "check", target: null, since: null, weekdays: [], group_id: null, details: {}, created_at: "2026-03-01T00:00:00Z", ...more,
+})
+const group = { id: "g1", name: "Family", invite_code: "ABCD1234", created_by: "spouse", created_at: "2026-03-01T00:00:00Z" }
+
+const box = (page: Page, name: string) => page.getByRole("checkbox", { name, exact: true })
+
+async function startNew(app: App, page: Page, name: string, kind: string) {
+  await page.getByRole("link", { name: app.t("habits.add") }).click()
+  await page.getByRole("textbox", { name: app.t("habits.name") }).fill(name)
+  await app.button(`habits.kind.${kind}`).click()
+  await app.button("habits.next").click()
+  await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible()
+}
+
+test("adds the prayer checklist from a suggestion and ticks its items", async ({ app, page, supabase }) => {
   await app.openHome()
   await page.getByRole("link", { name: app.t("nav.habits") }).click()
-  await expect(page.getByRole("heading", { name: app.t("habits.title") })).toBeVisible()
+  await expect(page.getByText(app.t("habits.empty"))).toBeVisible()
 
-  await page.getByRole("button", { name: app.t("habits.add") }).click()
-  await page.getByRole("button", { name: new RegExp(app.t("habits.kind.check")) }).click()
-  const example = app.t("habits.examples.check").split("|")[0]
-  await page.getByRole("button", { name: example, exact: true }).click()
-  await page.getByRole("button", { name: app.t("habits.save") }).click()
+  await page.getByRole("link", { name: app.t("habits.add") }).click()
+  await expect(app.button("habits.next")).toBeDisabled()
+  await app.button("habits.presets.prayer").click()
+  await app.button("habits.next").click()
+  // The preview is the real card, and trying it saves nothing
+  await expect(page.getByText(app.t("habits.outOf", { done: 0, of: 5 }))).toBeVisible()
+  await app.button("prayers.subuh").click()
+  await expect(page.getByText(app.t("habits.outOf", { done: 1, of: 5 }))).toBeVisible()
+  await app.button("habits.save").click()
 
-  const card = page.getByRole("heading", { name: example, exact: true })
-  await expect(card).toBeVisible()
-  await page.getByRole("button", { name: app.t("habits.markDone") }).click()
-  await expect(page.getByRole("button", { name: app.t("habits.doneToday") })).toBeVisible()
-  await expect(page.getByText(app.t("habits.streak", { count: 1 }))).toBeVisible()
+  await expect(page.getByText(app.t("habits.outOf", { done: 0, of: 5 }))).toBeVisible()
+  await app.button("prayers.subuh").click()
+  await app.button("prayers.isya").click()
+  await expect(page.getByText(app.t("habits.outOf", { done: 2, of: 5 }))).toBeVisible()
+  await expect.poll(() => supabase.tables.habit_logs).toMatchObject([{ day: TODAY, value: 0b10001 }])
+  expect(supabase.tables.habits).toMatchObject([{ kind: "check", details: { items: expect.arrayContaining([app.t("prayers.subuh")]) } }])
 })
 
-const TODAY = "2026-03-12"
-const habit = (id: string, name: string) => ({
-  id, user_id: UID, name, kind: "check", target: null, since: null, weekdays: [], created_at: "2026-03-01T00:00:00Z",
+test("a count has its own unit and days, and the phone's back button keeps what was typed", async ({ app, page, supabase }) => {
+  await page.goto("/habits")
+  await startNew(app, page, "Arabic", "count")
+  await page.getByLabel(app.t("habits.target"), { exact: true }).fill("3")
+  await page.getByLabel(app.t("habits.unit"), { exact: true }).fill("words")
+  await page.goBack()
+  await expect(page.getByRole("textbox", { name: app.t("habits.name") })).toHaveValue("Arabic")
+  await app.button("habits.next").click()
+  await expect(page.getByText(app.t("habits.of", { target: 3, unit: "words" }))).toBeVisible()
+
+  const sunday = app.lang === "id" ? "Minggu" : "Sunday"
+  await page.getByRole("button", { name: sunday, exact: true }).click()
+  await app.button("habits.save").click()
+  await app.button("habits.more", { name: "Arabic" }).click()
+  await app.button("habits.more", { name: "Arabic" }).click()
+  await expect.poll(() => supabase.tables.habit_logs).toMatchObject([{ day: TODAY, value: 2 }])
+  expect(supabase.tables.habits).toMatchObject([{ target: 3, weekdays: [1, 2, 3, 4, 5, 6], details: { unit: "words" } }])
+})
+
+test("each weekday has its own chore, and the schedule can be changed", async ({ app, page, supabase }) => {
+  const [thursday, friday] = app.lang === "id" ? ["Kamis", "Jumat"] : ["Thursday", "Friday"]
+  await page.goto("/habits")
+  await startNew(app, page, "House", "tasks")
+  await expect(app.button("habits.saveSchedule")).toBeDisabled()
+  await page.getByLabel(app.t("habits.choreFor", { day: thursday }), { exact: true }).fill("Bathroom")
+  await page.getByLabel(app.t("habits.choreFor", { day: friday }), { exact: true }).fill("Backyard")
+  await app.button("habits.saveSchedule").click()
+  await expect(page.getByText("Backyard")).toHaveCount(0)
+  await box(page, "Bathroom").click()
+  await expect(box(page, "Bathroom")).toBeChecked()
+
+  await page.getByRole("link", { name: app.t("habits.schedule") }).click()
+  await page.getByLabel(app.t("habits.choreFor", { day: thursday }), { exact: true }).fill("")
+  await app.button("habits.saveSchedule").click()
+  await expect(page.getByText(app.t("habits.dayOffToday"))).toBeVisible()
+  await expect.poll(() => supabase.tables.habits).toMatchObject([{ weekdays: [5], details: { chores: { 5: "Backyard" } } }])
+})
+
+test("starts a free-from habit again, and takes it back", async ({ app, page, supabase }) => {
+  supabase.tables.habits.push(habit("q", "Smoking", { kind: "quit", since: "2026-02-17" }))
+  await page.goto("/habits")
+  await expect(page.getByText("23", { exact: true })).toBeVisible()
+  await app.button("habits.startAgain").click()
+  await expect(page.getByText("0", { exact: true })).toBeVisible()
+  await app.button("common.undo").click()
+  await expect(page.getByText("23", { exact: true })).toBeVisible()
+  await expect.poll(() => supabase.tables.habits).toMatchObject([{ since: "2026-02-17" }])
+})
+
+test("removing a habit asks first", async ({ app, page, supabase }) => {
+  supabase.tables.habits.push(habit("h1", "Old habit"))
+  await page.goto("/habits")
+  await page.getByRole("button", { name: "Old habit" }).click()
+  await app.button("habits.remove").click()
+  await expect(page.getByRole("alertdialog")).toBeVisible()
+  await page.getByRole("alertdialog").getByRole("button", { name: app.t("habits.remove") }).click()
+  await expect(page.getByText(app.t("habits.empty"))).toBeVisible()
+  await expect.poll(() => supabase.tables.habits).toHaveLength(0)
 })
 
 test("keeps habits and marks made offline, then uploads them", async ({ app, page, supabase }) => {
   supabase.tables.habits.push(habit("h1", "Old habit"))
   await page.goto("/habits")
   await expect(page.getByRole("heading", { name: "Old habit" })).toBeVisible()
+  // The form is its own file; visiting it once loads it
+  await page.getByRole("link", { name: app.t("habits.add") }).click()
+  await app.button("common.back").click()
 
   supabase.offline = true
-  await page.getByRole("button", { name: app.t("habits.markDone") }).click()
-  await page.getByRole("button", { name: app.t("habits.add") }).click()
-  await page.getByRole("button", { name: new RegExp(app.t("habits.kind.check")) }).click()
-  await page.getByRole("textbox", { name: app.t("habits.name") }).fill("Made offline")
-  await page.getByRole("button", { name: app.t("habits.save") }).click()
+  await box(page, "Old habit").click()
+  await startNew(app, page, "Made offline", "check")
+  await app.button("habits.save").click()
   await expect(page.getByRole("heading", { name: "Made offline" })).toBeVisible()
 
   supabase.offline = false
@@ -42,7 +123,37 @@ test("keeps habits and marks made offline, then uploads them", async ({ app, pag
   await expect.poll(() => supabase.tables.habits.map((h) => h.name)).toEqual(["Old habit", "Made offline"])
   await expect.poll(() => supabase.tables.habit_logs).toMatchObject([{ habit_id: "h1", day: TODAY, value: 1 }])
   await expect(page.getByRole("heading", { name: "Made offline" })).toBeVisible()
-  await expect(page.getByRole("button", { name: app.t("habits.doneToday") })).toHaveCount(1)
+  await expect(box(page, "Old habit")).toBeChecked()
+})
+
+test("keeps habits while the database refuses the app, then uploads them", async ({ app, page, supabase }) => {
+  supabase.habitsDenied = true
+  await page.goto("/habits")
+  await startNew(app, page, "Early habit", "check")
+  await app.button("habits.save").click()
+  await expect.poll(() => supabase.calls).toContain("POST /rest/v1/habits")
+  await box(page, "Early habit").click()
+
+  supabase.habitsDenied = false
+  await page.reload()
+  await expect.poll(() => supabase.tables.habits.map((h) => h.name)).toEqual(["Early habit"])
+  await expect.poll(() => supabase.tables.habit_logs).toMatchObject([{ day: TODAY, value: 1 }])
+  await expect(box(page, "Early habit")).toBeChecked()
+})
+
+test("uploads a copy that an older version wrongly took as uploaded", async ({ app, page, supabase }) => {
+  await app.openHome()
+  await page.evaluate(
+    ([uid, day]) =>
+      localStorage.setItem(
+        "qadha:habits:v1",
+        JSON.stringify({ uid, habits: [{ id: "x", name: "Not lost", kind: "check" }], logs: { [day]: { x: 1 } }, pending: {} })
+      ),
+    [UID, TODAY]
+  )
+  await page.goto("/habits")
+  await expect.poll(() => supabase.tables.habits.map((h) => h.name)).toEqual(["Not lost"])
+  await expect(box(page, "Not lost")).toBeChecked()
 })
 
 test("a change here does not erase what another phone saved", async ({ app, page, supabase }) => {
@@ -53,9 +164,10 @@ test("a change here does not erase what another phone saved", async ({ app, page
   // Meanwhile on another phone
   supabase.tables.habits.push(habit("h2", "Second"))
   supabase.tables.habit_logs.push({ habit_id: "h1", user_id: UID, day: "2026-03-11", value: 1 })
-  await page.getByRole("button", { name: app.t("habits.markDone") }).click()
+  await box(page, "First").click()
 
   await expect(page.getByRole("heading", { name: "Second" })).toBeVisible()
+  await page.getByRole("button", { name: "First" }).click()
   await expect(page.getByText(app.t("habits.streak", { count: 2 }))).toBeVisible()
   expect(supabase.tables.habits).toHaveLength(2)
   expect(supabase.tables.habit_logs).toHaveLength(2)
@@ -76,23 +188,77 @@ test("does not upload another account's habits", async ({ app, page, supabase })
 })
 
 test("joins a group by code and marks a shared habit without being able to remove it", async ({ app, page, supabase }) => {
-  supabase.hiddenGroups = [{ id: "g1", name: "Family", invite_code: "ABCD1234", created_by: "spouse" }]
-  supabase.hiddenHabits = [{ ...habit("s1", "Read together"), user_id: "spouse", group_id: "g1" }]
-  await app.openHome()
+  supabase.hiddenGroups = [group]
+  supabase.hiddenMembers = [{ group_id: "g1", user_id: "spouse", name: "Aisyah" }]
+  supabase.hiddenHabits = [habit("s1", "Read together", { user_id: "spouse", group_id: "g1" })]
   await page.goto("/habits")
-  const code = page.getByRole("textbox", { name: app.t("habits.inviteCode") })
-  const join = page.getByRole("button", { name: app.t("habits.joinGroup"), exact: true })
+  await app.button("habits.together").click()
+  await page.getByLabel(app.t("habits.myName")).fill("Dito")
+  const code = page.getByLabel(app.t("habits.inviteCode"))
 
   await code.fill("WRONG")
-  await join.click()
+  await app.button("habits.joinGroup").click()
   await expect(page.getByText(app.t("habits.groupFailed"))).toBeVisible()
 
   await code.fill("abcd1234")
-  await join.click()
-  await expect(page.getByRole("heading", { name: "Read together" })).toBeVisible()
-  await expect(page.getByRole("button", { name: app.t("habits.remove") })).toHaveCount(0)
+  await app.button("habits.joinGroup").click()
+  await expect(page.getByRole("link", { name: "Family" })).toBeVisible()
+  expect(supabase.tables.habit_group_members).toContainEqual({ group_id: "g1", user_id: UID, name: "Dito" })
 
-  await page.getByRole("button", { name: app.t("habits.markDone") }).click()
+  await box(page, "Read together").click()
   await expect.poll(() => supabase.tables.habit_logs).toMatchObject([{ habit_id: "s1", user_id: UID, value: 1 }])
+  await page.getByRole("button", { name: "Read together" }).click()
+  await expect(page.getByText(app.t("habits.sharedBy", { group: "Family" }))).toBeVisible()
+  await expect(app.button("habits.remove")).toHaveCount(0)
   expect(supabase.tables.habits).toMatchObject([{ id: "s1", user_id: "spouse" }])
+})
+
+test("shares a habit that each member does themselves", async ({ app, page, supabase }) => {
+  supabase.tables.habit_groups.push(group)
+  supabase.tables.habit_group_members.push(
+    { group_id: "g1", user_id: "spouse", name: "Aisyah" },
+    { group_id: "g1", user_id: UID, name: "Dito" }
+  )
+  await page.goto("/habits")
+  await expect(page.getByRole("link", { name: "Family" })).toBeVisible()
+  await page.getByRole("link", { name: app.t("habits.add") }).click()
+  await app.button("habits.presets.quran").click()
+  await app.button("habits.next").click()
+  await page.getByRole("button", { name: app.t("habits.withWhom") }).click()
+  await page.getByRole("button", { name: "Family" }).click()
+  await expect(app.button("habits.each")).toHaveAttribute("aria-pressed", "true")
+  await expect(page.getByText(app.t("habits.othersSee", { names: "Aisyah" }))).toBeVisible()
+  await app.button("habits.save").click()
+
+  const name = app.t("habits.presets.quran")
+  await app.button("habits.more", { name }).click()
+  await expect.poll(() => supabase.tables.habit_member_logs).toMatchObject([{ user_id: UID, day: TODAY, value: 1 }])
+  expect(supabase.tables.habit_logs).toHaveLength(0)
+  const [{ id }] = supabase.tables.habits
+  expect(supabase.tables.habits).toMatchObject([{ group_id: "g1", details: { each: true } }])
+
+  supabase.tables.habit_member_logs.push({ habit_id: id, user_id: "spouse", day: TODAY, value: 2 })
+  await page.getByRole("link", { name: "Family" }).click()
+  await expect(page.getByRole("listitem").filter({ hasText: "Aisyah" })).toContainText("2/2")
+  await expect(page.getByRole("listitem").filter({ hasText: app.t("habits.you") })).toContainText("1/2")
+})
+
+test("a group's chores show who does them, and only today's can be ticked", async ({ app, page, supabase }) => {
+  supabase.tables.habit_groups.push(group)
+  supabase.tables.habit_group_members.push({ group_id: "g1", user_id: "spouse", name: "Aisyah" }, { group_id: "g1", user_id: UID, name: "Dito" })
+  supabase.tables.habits.push(
+    habit("t1", "House", {
+      kind: "tasks", user_id: "spouse", group_id: "g1", weekdays: [1, THURSDAY],
+      details: { chores: { 1: "Backyard", [THURSDAY]: "Bathroom" }, who: { [THURSDAY]: "spouse" } },
+    })
+  )
+  await page.goto("/habits")
+  await page.getByRole("link", { name: "Family" }).click()
+  await expect(page.getByRole("listitem").filter({ hasText: "Bathroom" })).toContainText("Aisyah")
+  await expect(box(page, "Backyard")).toBeDisabled()
+  await box(page, "Bathroom").click()
+  await expect.poll(() => supabase.tables.habit_logs).toMatchObject([{ habit_id: "t1", user_id: UID, day: TODAY, value: 1 }])
+
+  await app.button("habits.invite").click()
+  await expect(page.getByText("ABCD1234")).toBeVisible()
 })

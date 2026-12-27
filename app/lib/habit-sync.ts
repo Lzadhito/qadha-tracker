@@ -9,8 +9,10 @@ import {
   settlePending,
   valueOn,
   type Habit,
+  type HabitLogs,
   type HabitStore,
 } from "~/lib/habits"
+import { wibDateKey } from "~/lib/wib"
 
 // Keeps the habit tracker on this device and in Supabase the same. Every change is saved here first
 // and marked as pending. A sync sends only the pending changes, then loads the server's copy with
@@ -33,6 +35,7 @@ interface HabitRow {
   weekdays: number[]
   user_id: string
   group_id: string | null
+  details: Pick<Habit, "unit" | "items" | "chores" | "who" | "each">
 }
 
 interface GroupRow {
@@ -42,14 +45,38 @@ interface GroupRow {
   created_by: string
 }
 
+interface MemberRow {
+  group_id: string
+  user_id: string
+  name: string | null
+}
+
 interface LogRow {
   habit_id: string
   day: string
   value: number
 }
 
-export function fromRows(habits: HabitRow[], logs: LogRow[], groups: GroupRow[] = [], uid = ""): HabitStore {
-  const out: HabitStore = { habits: [], logs: {}, groups: [] }
+interface MemberLogRow extends LogRow {
+  user_id: string
+}
+
+interface Rows {
+  habits: HabitRow[]
+  logs: LogRow[]
+  memberLogs?: MemberLogRow[]
+  groups?: GroupRow[]
+  members?: MemberRow[]
+}
+
+function toLogs(rows: LogRow[]): HabitLogs {
+  const logs: HabitLogs = {}
+  for (const l of rows) (logs[l.day] ??= {})[l.habit_id] = l.value
+  return logs
+}
+
+export function fromRows({ habits, logs, memberLogs = [], groups = [], members = [] }: Rows, uid = ""): HabitStore {
+  const out: HabitStore = { habits: [], logs: {}, groups: [], others: {} }
   for (const h of habits) {
     out.habits.push({
       id: h.id,
@@ -59,17 +86,23 @@ export function fromRows(habits: HabitRow[], logs: LogRow[], groups: GroupRow[] 
       ...(h.group_id ? { groupId: h.group_id } : {}),
       ...(h.target != null ? { target: h.target } : {}),
       ...(h.since != null ? { since: h.since } : {}),
-      ...(h.kind === "tasks" ? { weekdays: h.weekdays } : {}),
+      ...(h.kind === "tasks" || h.weekdays.length > 0 ? { weekdays: h.weekdays } : {}),
+      ...h.details,
     })
   }
-  for (const l of logs) {
-    out.logs[l.day] = { ...out.logs[l.day], [l.habit_id]: l.value }
+  const each = new Set(habits.filter((h) => h.details.each).map((h) => h.id))
+  out.logs = toLogs([...logs.filter((l) => !each.has(l.habit_id)), ...memberLogs.filter((l) => l.user_id === uid)])
+  for (const id of new Set(memberLogs.map((l) => l.user_id))) {
+    if (id !== uid) out.others![id] = toLogs(memberLogs.filter((l) => l.user_id === id))
   }
   out.groups = groups.map((g) => ({
     id: g.id,
     name: g.name,
     inviteCode: g.invite_code,
     createdByMe: g.created_by === uid,
+    members: members
+      .filter((m) => m.group_id === g.id)
+      .map((m) => ({ id: m.user_id, ...(m.name ? { name: m.name } : {}) })),
   }))
   return out
 }
@@ -133,51 +166,98 @@ async function syncOnce(): Promise<void> {
 
 const timeout = () => AbortSignal.timeout(REQUEST_TIMEOUT_MS)
 
-async function load(supabase: SupabaseClient, uid: string): Promise<HabitStore> {
-  const { data: habits, error } = await supabase
-    .from("habits")
-    .select("id, user_id, name, kind, target, since, weekdays, group_id")
-    .order("created_at")
-    .abortSignal(timeout())
-  if (error) throw error
-  const logs: LogRow[] = []
+// Every row of a query, page by page.
+async function allRows<Row>(
+  page: (from: number, to: number) => PromiseLike<{ data: unknown; error: unknown }>
+): Promise<Row[]> {
+  const rows: Row[] = []
   for (;;) {
-    const { data, error: logError } = await supabase
-      .from("habit_logs")
-      .select("habit_id, day, value")
-      .order("day")
-      .order("habit_id")
-      .range(logs.length, logs.length + PAGE - 1)
-      .abortSignal(timeout())
-    if (logError) throw logError
-    logs.push(...(data as LogRow[]))
-    if (data.length < PAGE) break
+    const { data, error } = await page(rows.length, rows.length + PAGE - 1)
+    if (error) throw error
+    rows.push(...(data as Row[]))
+    if ((data as Row[]).length < PAGE) return rows
   }
-  const { data: groups, error: groupError } = await supabase
-    .from("habit_groups")
-    .select("id, name, invite_code, created_by")
-    .order("created_at")
-    .abortSignal(timeout())
-  if (groupError) throw groupError
-  return fromRows(habits as HabitRow[], logs, groups as GroupRow[], uid)
 }
 
-export async function createGroup(name: string): Promise<void> {
+async function load(supabase: SupabaseClient, uid: string): Promise<HabitStore> {
+  const memberLogs = () => supabase.from("habit_member_logs").select("habit_id, user_id, day, value")
+  const [habits, logs, mine, others, groups, members] = await Promise.all([
+    allRows<HabitRow>((from, to) =>
+      supabase
+        .from("habits")
+        .select("id, user_id, name, kind, target, since, weekdays, group_id, details")
+        .order("created_at")
+        .order("id")
+        .range(from, to)
+        .abortSignal(timeout())
+    ),
+    allRows<LogRow>((from, to) =>
+      supabase
+        .from("habit_logs")
+        .select("habit_id, day, value")
+        .order("day")
+        .order("habit_id")
+        .range(from, to)
+        .abortSignal(timeout())
+    ),
+    allRows<MemberLogRow>((from, to) =>
+      memberLogs().eq("user_id", uid).order("day").order("habit_id").range(from, to).abortSignal(timeout())
+    ),
+    allRows<MemberLogRow>((from, to) =>
+      memberLogs()
+        .neq("user_id", uid)
+        .gte("day", wibDateKey())
+        .order("user_id")
+        .order("habit_id")
+        .range(from, to)
+        .abortSignal(timeout())
+    ),
+    allRows<GroupRow>((from, to) =>
+      supabase
+        .from("habit_groups")
+        .select("id, name, invite_code, created_by")
+        .order("created_at")
+        .range(from, to)
+        .abortSignal(timeout())
+    ),
+    allRows<MemberRow>((from, to) =>
+      supabase
+        .from("habit_group_members")
+        .select("group_id, user_id, name")
+        .order("joined_at")
+        .range(from, to)
+        .abortSignal(timeout())
+    ),
+  ])
+  return fromRows({ habits, logs, memberLogs: [...mine, ...others], groups, members }, uid)
+}
+
+// `myName` is how the other members see this user.
+export async function createGroup(name: string, myName: string): Promise<string> {
   const supabase = await getSupabase()
   const { data, error } = await supabase.from("habit_groups").insert({ name: name.trim() }).select("id").single()
   if (error) throw error
-  const { error: memberError } = await supabase.from("habit_group_members").insert({ group_id: data.id })
+  const { error: memberError } = await supabase.from("habit_group_members").insert({ group_id: data.id, name: myName.trim() })
   if (memberError) {
     // Without a member the group cannot hold habits, so do not leave it behind.
     await supabase.from("habit_groups").delete().eq("id", data.id)
     throw memberError
   }
   await syncHabits()
+  return data.id as string
 }
 
-export async function joinGroup(code: string): Promise<void> {
+export async function joinGroup(code: string, myName: string): Promise<string> {
   const supabase = await getSupabase()
-  const { error } = await supabase.rpc("join_habit_group", { code: code.trim().toUpperCase() })
+  const { data, error } = await supabase.rpc("join_habit_group", { code: code.trim().toUpperCase() })
+  if (error) throw error
+  await saveMemberName(myName)
+  return data as string
+}
+
+export async function saveMemberName(name: string): Promise<void> {
+  const supabase = await getSupabase()
+  const { error } = await supabase.rpc("set_habit_member_name", { new_name: name.trim() })
   if (error) throw error
   await syncHabits()
 }
@@ -193,10 +273,19 @@ async function sendPending(supabase: SupabaseClient, uid: string): Promise<void>
     return h && habitRow(h, uid)
   }, (rows) => supabase.from("habits").upsert(rows).abortSignal(timeout()))
 
-  await sendRows(of("log"), (key) => {
+  // A habit each member does themselves has a value per member, the others one for everyone.
+  const each = new Set(s.habits.filter((h) => h.each).map((h) => h.id))
+  const logRow = (key: string) => {
     const [, day, habit_id] = key.split(":")
     return { habit_id, user_id: uid, day, value: valueOn(s, day, habit_id) }
-  }, (rows) => supabase.from("habit_logs").upsert(rows, { onConflict: "habit_id,day" }).abortSignal(timeout()))
+  }
+  const isEach = ([key]: [string, string]) => each.has(key.split(":")[2])
+  await sendRows(of("log").filter((entry) => !isEach(entry)), logRow, (rows) =>
+    supabase.from("habit_logs").upsert(rows, { onConflict: "habit_id,day" }).abortSignal(timeout())
+  )
+  await sendRows(of("log").filter(isEach), logRow, (rows) =>
+    supabase.from("habit_member_logs").upsert(rows, { onConflict: "habit_id,user_id,day" }).abortSignal(timeout())
+  )
 
   const gone = of("gone")
   if (gone.length > 0) {
@@ -217,19 +306,22 @@ function habitRow(h: Habit, uid: string) {
     since: h.since ?? null,
     weekdays: h.weekdays ?? [],
     group_id: h.groupId ?? null,
+    details: { unit: h.unit, items: h.items, chores: h.chores, who: h.who, each: h.each },
   }
 }
 
 // Postgres class 22 (data) / 23 (constraint, such as a habit deleted on another phone) and 42501
-// (not allowed): sending again can never succeed.
-function isRejected(error: { code?: string }): boolean {
+// (not allowed): sending again can never succeed. "permission denied for table" is also 42501, but
+// means the database is not set up yet, so those changes wait.
+function isRejected(error: { code?: string; message?: string }): boolean {
+  if (error.message?.startsWith("permission denied")) return false
   return /^2[23]|^42501$/.test(error.code ?? "")
 }
 
 async function sendRows<Row>(
   entries: [string, string][],
   toRow: (key: string) => Row | undefined,
-  send: (rows: Row[]) => PromiseLike<{ error: { code?: string } | null }>
+  send: (rows: Row[]) => PromiseLike<{ error: { code?: string; message?: string } | null }>
 ): Promise<void> {
   if (entries.length === 0) return
   const rows = entries.flatMap(([key]) => toRow(key) ?? [])

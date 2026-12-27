@@ -2,8 +2,8 @@ import { createSignal } from "solid-js"
 import { wibDateKey } from "~/lib/wib"
 
 // Habits are free text. The kind decides how a day is marked:
-// check: done or not; count: a number reached per day; quit: days since the last slip;
-// tasks: a chore due only on some weekdays.
+// check: done or not, or a list of items to tick; count: a number reached per day;
+// quit: days since the last slip; tasks: a chore for each weekday that has one.
 export const HABIT_KINDS = ["check", "count", "quit", "tasks"] as const
 export type HabitKind = (typeof HABIT_KINDS)[number]
 
@@ -13,13 +13,30 @@ export interface Habit {
   kind: HabitKind
   // count: how many per day
   target?: number
+  // count: what is counted, such as "menit"
+  unit?: string
+  // check: things to tick off. The day's value then has one bit per item.
+  items?: string[]
   // quit: dateKey the streak started (WIB)
   since?: string
-  // tasks: 0 = Sunday .. 6 = Saturday (WIB)
+  // Days it is due: 0 = Sunday .. 6 = Saturday (WIB). Missing or empty = every day, except for tasks.
   weekdays?: number[]
+  // tasks: what to do on each weekday, and which member of the group does it
+  chores?: Record<number, string>
+  who?: Record<number, string>
   // shared: the group it belongs to; ownerId is the user who made it (missing = this phone's own)
   groupId?: string
   ownerId?: string
+  // shared: true = every member does it themselves; otherwise once is enough for the whole group
+  each?: boolean
+}
+
+export const MAX_ITEMS = 10
+
+export interface HabitMember {
+  id: string
+  // Missing when the member joined before names were asked for
+  name?: string
 }
 
 export interface HabitGroup {
@@ -27,6 +44,7 @@ export interface HabitGroup {
   name: string
   inviteCode: string
   createdByMe: boolean
+  members?: HabitMember[]
 }
 
 // dateKey -> habit id -> value. A check or task is 1 when done; a count is the amount so far.
@@ -36,11 +54,15 @@ export interface HabitStore {
   habits: Habit[]
   logs: HabitLogs
   groups?: HabitGroup[]
+  // Today's values of the other members, by user id, for habits that each does themselves
+  others?: Record<string, HabitLogs>
   // Changes the server does not have yet: "habit:<id>", "gone:<id>" or "log:<day>:<habit id>", each
   // with a token that changes on every edit, so an edit made while syncing is not taken as sent.
   pending?: Record<string, string>
   // The account this copy belongs to; unset until it first syncs.
   uid?: string
+  // The server's copy was read at least once. Until then nothing here is known to be on the server.
+  loaded?: boolean
 }
 
 const KEY = "qadha:habits:v1"
@@ -50,9 +72,9 @@ function read(): HabitStore {
     const raw = localStorage.getItem(KEY)
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<HabitStore>
-      const saved = { habits: parsed.habits ?? [], logs: parsed.logs ?? {}, groups: parsed.groups ?? [] }
-      // Copies from before changes were tracked: nothing says what was uploaded, so send it all.
-      return { ...saved, pending: parsed.pending ?? allPending(saved), uid: parsed.uid }
+      const saved = { ...parsed, habits: parsed.habits ?? [], logs: parsed.logs ?? {}, groups: parsed.groups ?? [] }
+      // Without a read from the server, nothing proves what was uploaded, so send it all.
+      return { ...saved, pending: { ...(saved.loaded ? {} : allPending(saved)), ...parsed.pending } }
     }
   } catch {
     // corrupt or unavailable storage: start empty rather than crash the page
@@ -61,7 +83,7 @@ function read(): HabitStore {
 }
 
 function allPending(s: HabitStore): Record<string, string> {
-  const keys = s.habits.map((h) => `habit:${h.id}`)
+  const keys = s.habits.filter((h) => !h.ownerId || h.ownerId === s.uid).map((h) => `habit:${h.id}`)
   for (const [day, values] of Object.entries(s.logs)) {
     for (const [id, value] of Object.entries(values)) if (value > 0) keys.push(`log:${day}:${id}`)
   }
@@ -147,7 +169,7 @@ export function withPending(server: HabitStore, local: HabitStore): HabitStore {
 }
 
 export function applyServerHabits(server: HabitStore) {
-  save(withPending(server, current))
+  save({ ...withPending(server, current), loaded: true })
 }
 
 function withoutHabit(logs: HabitLogs, id: string): HabitLogs {
@@ -180,13 +202,55 @@ export function weekdayOf(dateKey: string): number {
 }
 
 export function isDue(habit: Habit, dateKey: string): boolean {
-  if (habit.kind !== "tasks") return true
-  return (habit.weekdays ?? []).includes(weekdayOf(dateKey))
+  const days = habit.weekdays ?? []
+  if (habit.kind !== "tasks" && days.length === 0) return true
+  return days.includes(weekdayOf(dateKey))
+}
+
+const allBits = (count: number) => 2 ** count - 1
+
+export function isItemDone(value: number, index: number): boolean {
+  return (value & (1 << index)) !== 0
+}
+
+export function toggleItem(value: number, index: number): number {
+  return value ^ (1 << index)
+}
+
+// How much of the day is done, and out of what: 3 of 5 items, 10 of 20 minutes, 1 of 1.
+export function amountOf(habit: Habit, value: number): { done: number; of: number } {
+  if (habit.kind === "count") return { done: value, of: habit.target ?? 1 }
+  if (habit.items?.length) {
+    return { done: habit.items.filter((_, i) => isItemDone(value, i)).length, of: habit.items.length }
+  }
+  return { done: value >= 1 ? 1 : 0, of: 1 }
 }
 
 export function isDone(habit: Habit, value: number | undefined): boolean {
-  if (habit.kind === "count") return (value ?? 0) >= (habit.target ?? 1)
-  return (value ?? 0) >= 1
+  const { done, of } = amountOf(habit, value ?? 0)
+  return done >= of
+}
+
+// The value that means "done", for a habit marked with one tap.
+export function fullValue(habit: Habit): number {
+  if (habit.kind === "count") return habit.target ?? 1
+  return habit.items?.length ? allBits(habit.items.length) : 1
+}
+
+// 0 to 1 over everything due that day; undefined when nothing is.
+export function dayProgress(s: HabitStore, dateKey: string): number | undefined {
+  const due = s.habits.filter((h) => h.kind !== "quit" && isDue(h, dateKey))
+  if (due.length === 0) return undefined
+  const parts = due.map((h) => {
+    const { done, of } = amountOf(h, valueOn(s, dateKey, h.id))
+    return Math.min(1, done / of)
+  })
+  return parts.reduce((sum, part) => sum + part, 0) / due.length
+}
+
+// The chore for a day. Habits from before chores had their own text use the habit's name.
+export function choreOn(habit: Habit, dateKey: string): string {
+  return habit.chores?.[weekdayOf(dateKey)] ?? habit.name
 }
 
 export function valueOn(s: HabitStore, dateKey: string, habitId: string): number {
@@ -214,26 +278,49 @@ export function cleanDays(habit: Habit, today: string): number {
   return habit.since ? Math.max(0, daysBetween(habit.since, today)) : 0
 }
 
-export interface NewHabit {
-  name: string
-  kind: HabitKind
-  target?: number
-  weekdays?: number[]
-  groupId?: string
+export type NewHabit = Omit<Habit, "id" | "ownerId">
+
+// Only the fields the kind uses, cleaned up.
+function tidy(input: NewHabit, today: string): NewHabit {
+  const { kind, groupId } = input
+  const days = [...new Set(input.weekdays ?? [])].sort()
+  const items = (input.items ?? []).map((item) => item.trim()).filter(Boolean).slice(0, MAX_ITEMS)
+  const unit = input.unit?.trim()
+  const chores = Object.fromEntries(
+    Object.entries(input.chores ?? {}).flatMap(([day, text]) => (text.trim() ? [[day, text.trim()]] : []))
+  )
+  const who = Object.fromEntries(Object.entries(input.who ?? {}).filter(([day]) => chores[day]))
+  return {
+    name: input.name.trim(),
+    kind,
+    ...(kind === "count" ? { target: Math.max(1, Math.floor(input.target ?? 1)) } : {}),
+    ...(kind === "count" && unit ? { unit } : {}),
+    ...(kind === "check" && items.length > 0 ? { items } : {}),
+    ...(kind === "quit" ? { since: input.since && input.since < today ? input.since : today } : {}),
+    ...(kind === "tasks"
+      ? Object.keys(chores).length > 0
+        ? { weekdays: Object.keys(chores).map(Number), chores, ...(groupId && !input.each ? { who } : {}) }
+        : { weekdays: days }
+      : kind !== "quit" && days.length > 0 && days.length < 7
+        ? { weekdays: days }
+        : {}),
+    ...(groupId ? { groupId } : {}),
+    ...(groupId && input.each && kind !== "quit" ? { each: true } : {}),
+  }
 }
 
 export function addHabit(input: NewHabit, today = wibDateKey()): Habit {
-  const habit: Habit = {
-    id: crypto.randomUUID(),
-    name: input.name.trim(),
-    kind: input.kind,
-    ...(input.kind === "count" ? { target: Math.max(1, Math.floor(input.target ?? 1)) } : {}),
-    ...(input.kind === "quit" ? { since: today } : {}),
-    ...(input.kind === "tasks" ? { weekdays: [...new Set(input.weekdays ?? [])].sort() } : {}),
-    ...(input.groupId ? { groupId: input.groupId } : {}),
-  }
+  const habit: Habit = { id: crypto.randomUUID(), ...tidy(input, today) }
   commit({ ...current, habits: [...current.habits, habit] }, `habit:${habit.id}`)
   return habit
+}
+
+export function updateHabit(id: string, change: Partial<NewHabit>, today = wibDateKey()) {
+  const s = current
+  const habits = s.habits.map((h) =>
+    h.id === id ? { id, ...(h.ownerId ? { ownerId: h.ownerId } : {}), ...tidy({ ...h, ...change }, today) } : h
+  )
+  commit({ ...s, habits }, `habit:${id}`)
 }
 
 export function removeHabit(id: string) {
@@ -248,11 +335,7 @@ export function setValue(dateKey: string, habitId: string, value: number) {
   commit({ ...s, logs: { ...s.logs, [dateKey]: day } }, `log:${dateKey}:${habitId}`)
 }
 
-// A slip on a quit habit: the count starts again from today.
-export function restartQuit(habitId: string, today = wibDateKey()) {
-  const s = current
-  commit(
-    { ...s, habits: s.habits.map((h) => (h.id === habitId ? { ...h, since: today } : h)) },
-    `habit:${habitId}`
-  )
+// A slip on a quit habit: the count starts again from today, or from `since` to take that back.
+export function restartQuit(habitId: string, since = wibDateKey()) {
+  updateHabit(habitId, { since })
 }
