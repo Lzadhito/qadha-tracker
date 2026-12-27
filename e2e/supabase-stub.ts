@@ -3,7 +3,7 @@ import type { BrowserContext, Route } from "@playwright/test"
 // Just enough of Supabase Auth and PostgREST for this app, held in memory per test.
 
 export type Row = Record<string, unknown>
-type Table = "profiles" | "prayer_ledger" | "fasting_ledger"
+type Table = "profiles" | "prayer_ledger" | "fasting_ledger" | "habits" | "habit_logs"
 
 export const UID = "00000000-0000-4000-8000-000000000001"
 
@@ -63,7 +63,7 @@ function matchesOr(row: Row, value: string): boolean {
 
 export class SupabaseStub {
   offline = false
-  tables: Record<Table, Row[]> = { profiles: [], prayer_ledger: [], fasting_ledger: [] }
+  tables: Record<Table, Row[]> = { profiles: [], prayer_ledger: [], fasting_ledger: [], habits: [], habit_logs: [] }
   // Every request that reached the "server", as "METHOD path"
   calls: string[] = []
 
@@ -109,7 +109,7 @@ export class SupabaseStub {
 
     const path = url.pathname.slice("/rest/v1/".length)
     if (path === "rpc/delete_account") {
-      this.tables = { profiles: [], prayer_ledger: [], fasting_ledger: [] }
+      this.tables = { profiles: [], prayer_ledger: [], fasting_ledger: [], habits: [], habit_logs: [] }
       return reply(204)
     }
 

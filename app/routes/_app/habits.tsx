@@ -1,4 +1,4 @@
-import { createSignal, For, Show } from "solid-js"
+import { createSignal, For, onSettled, Show } from "solid-js"
 import { Check, Minus, Plus, RotateCcw, Trash2 } from "@lucide/solid"
 import { Page } from "~/components/screens"
 import { Button } from "~/components/ui/button"
@@ -21,6 +21,7 @@ import {
   type HabitStore,
 } from "~/lib/habits"
 import { locale, t } from "~/lib/i18n"
+import { syncHabits } from "~/lib/habit-sync"
 import { wibDateKey } from "~/lib/wib"
 import { cn } from "~/lib/utils"
 
@@ -221,6 +222,11 @@ export default function Habits() {
   const store = useHabitStore()
   const [adding, setAdding] = createSignal(false)
   const today = wibDateKey()
+  onSettled(() => {
+    syncHabits().catch(() => {
+      // offline or Supabase paused: the phone's copy stays in use and the next visit tries again
+    })
+  })
 
   return (
     <Page title={t("habits.title")}>
