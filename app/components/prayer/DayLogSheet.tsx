@@ -10,7 +10,7 @@ import type { DayEntry } from "~/lib/outbox"
 import { PRAYERS, loggedCells, useDatePrayerLog, type Prayer } from "~/lib/queries/use-remaining"
 import { cn } from "~/lib/utils"
 import { wibDateKey, wibNoonIso, wibYesterdayKey } from "~/lib/wib"
-import { SKY } from "./sky"
+import { PrayerIcon, SKY } from "./sky"
 
 interface DayLogProps {
   // Today's log comes from the always-fresh cache, so today works offline without a fetch.
@@ -127,7 +127,7 @@ function DayLogForm(props: DayLogProps & { onDone: () => void }) {
       <div class="grid grid-cols-[4rem_repeat(5,1fr)] items-center gap-x-1.5 gap-y-2">
         <span class="text-xs leading-tight text-muted-foreground">{t("dayLog.afterHint")}</span>
         <For each={PRAYERS}>
-          {(anchor) => <span class="text-center text-xs text-muted-foreground">{t(`prayers.${anchor}`)}</span>}
+          {(anchor) => <PrayerIcon prayer={anchor} label={t(`prayers.${anchor}`)} class="h-[34px] w-8 justify-self-center" />}
         </For>
         <For each={rows()}>
           {(prayer) => (
