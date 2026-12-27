@@ -1,6 +1,6 @@
 import type { JSX } from "@solidjs/web"
 import { Show } from "solid-js"
-import { SKY } from "~/components/prayer/sky"
+import { SKY, SunBody } from "~/components/prayer/sky"
 import type { HabitKind } from "~/lib/habits"
 import type { Prayer } from "~/lib/queries/use-remaining"
 import { cn } from "~/lib/utils"
@@ -47,9 +47,7 @@ function SunShape(props: { prayer: Prayer; done: boolean }) {
   const sky = () => SKY[props.prayer]
   return (
     <Show when={props.done} fallback={<g opacity="0.95">{sky().shape("#FFFFFF")}</g>}>
-      <Show when={props.prayer === "subuh" || props.prayer === "maghrib"}>{sky().around()}</Show>
-      <g transform={`translate(0 ${sky().depth})`}>{sky().shape(sky().edge)}</g>
-      {sky().shape(sky().face)}
+      <SunBody prayer={props.prayer} />
       <Tick
         x={props.prayer === "isya" ? 17 : sky().center[0]}
         y={props.prayer === "isya" ? 27 : sky().center[1]}

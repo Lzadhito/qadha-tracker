@@ -127,6 +127,29 @@ export const SKY: Record<Prayer, Sky> = {
   },
 }
 
+// The prayer's sun or moon by itself, inside an <svg viewBox="0 0 48 50">.
+export function SunBody(props: { prayer: Prayer }) {
+  const sky = () => SKY[props.prayer]
+  return (
+    <>
+      {/* The rays and the horizon belong to the shape; the other surroundings only frame the button. */}
+      {(props.prayer === "subuh" || props.prayer === "maghrib") && sky().around()}
+      <g transform={`translate(0 ${sky().depth})`}>{sky().shape(sky().edge)}</g>
+      {sky().shape(sky().face)}
+    </>
+  )
+}
+
+// Stands in for the prayer's name.
+export function PrayerIcon(props: { prayer: Prayer; label: string; class?: string }) {
+  return (
+    <svg role="img" aria-label={props.label} viewBox="0 0 48 50" class={props.class}>
+      <title>{props.label}</title>
+      <SunBody prayer={props.prayer} />
+    </svg>
+  )
+}
+
 export function SunButton(props: { prayer: Prayer; label: string; onClick: () => void }) {
   const sky = () => SKY[props.prayer]
   const plus = () => {
