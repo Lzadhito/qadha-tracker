@@ -2,6 +2,7 @@ import { spawn, type ChildProcess } from "node:child_process"
 import { appendFileSync, cpSync, mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import type { Page } from "@playwright/test"
 import { expect, test, type App } from "./app"
 import type { SupabaseStub } from "./supabase-stub"
 
@@ -84,45 +85,62 @@ test.describe("a new deploy", () => {
     rmSync(dir, { recursive: true, force: true })
   })
 
-  test("is offered in a toast and applied on Reload", async ({ app, page }, testInfo) => {
-    const port = 4300 + testInfo.workerIndex
+  // Opens the app under the control of the first deploy's worker.
+  async function openFirstDeploy(app: App, page: Page, port: number) {
     server = spawn("bun", ["scripts/serve.mjs"], { env: { ...process.env, SERVE_DIR: dir, PORT: String(port) } })
     const url = `http://localhost:${port}/`
     await expect.poll(() => fetch(url).then((r) => r.ok, () => false)).toBe(true)
-
     await page.goto(url)
     await expect(app.homeTitle()).toBeVisible()
     await page.evaluate(() => navigator.serviceWorker.ready)
-    await page.reload() // now controlled by the first worker
-
-    appendFileSync(join(dir, "sw.js"), "\n// next deploy")
     await page.reload()
-    await expect(page.getByText(app.t("common.updateAvailable"))).toBeVisible()
-    const reloaded = page.waitForEvent("load")
-    await app.button("common.reload").click()
-    await reloaded
     await expect(app.homeTitle()).toBeVisible()
-    expect(await page.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.waiting ?? null)).toBeNull()
+    return url
+  }
+  const deployNext = () => appendFileSync(join(dir, "sw.js"), "\n// next deploy")
+  const waiting = (page: Page) =>
+    page.evaluate(async () => !!(await navigator.serviceWorker.getRegistration())?.waiting)
+
+  test("is found when the open app comes back into view, and waits for Reload", async ({ app, page }, testInfo) => {
+    await openFirstDeploy(app, page, 4300 + testInfo.workerIndex)
+    await app.homeTitle().click()
+    let loads = 0
+    page.on("load", () => loads++)
+
+    deployNext()
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")))
+    await expect(page.getByText(app.t("common.updateAvailable"))).toBeVisible()
+    expect(loads).toBe(0)
+    await app.button("common.reload").click()
+    await expect.poll(() => loads).toBe(1)
+    await expect(app.homeTitle()).toBeVisible()
+    expect(await waiting(page)).toBe(false)
+  })
+
+  test("is applied by itself when the app was just opened", async ({ app, page }, testInfo) => {
+    await openFirstDeploy(app, page, 4500 + testInfo.workerIndex)
+    deployNext()
+    let loads = 0
+    page.on("load", () => loads++)
+    await page.reload()
+    await expect.poll(() => loads).toBe(2)
+    await expect(app.homeTitle()).toBeVisible()
+    expect(await waiting(page)).toBe(false)
+    await page.waitForTimeout(1000)
+    expect(loads).toBe(2) // and only once
   })
 
   test("is applied at once on a page this build does not have", async ({ app, page }, testInfo) => {
     const port = 4400 + testInfo.workerIndex
-    server = spawn("bun", ["scripts/serve.mjs"], { env: { ...process.env, SERVE_DIR: dir, PORT: String(port) } })
-    const url = `http://localhost:${port}/`
-    await expect.poll(() => fetch(url).then((r) => r.ok, () => false)).toBe(true)
+    const url = await openFirstDeploy(app, page, port)
 
-    await page.goto(url)
-    await expect(app.homeTitle()).toBeVisible()
-    await page.evaluate(() => navigator.serviceWorker.ready)
-    await page.reload() // now controlled by the first worker
-
-    appendFileSync(join(dir, "sw.js"), "\n// next deploy")
+    deployNext()
     let loads = 0
     page.on("load", () => loads++)
     await page.goto(`${url}a-page-from-the-next-deploy`)
     await expect.poll(() => loads).toBe(2)
     await expect(page.getByText(app.t("common.notFound"))).toBeVisible()
-    expect(await page.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.waiting ?? null)).toBeNull()
+    expect(await waiting(page)).toBe(false)
     await page.waitForTimeout(1000)
     expect(loads).toBe(2) // no reload loop when the page really does not exist
   })
