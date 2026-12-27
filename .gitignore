@@ -4,10 +4,12 @@
 .env.*.local
 /node_modules/
 
-# React Router
-/.react-router/
 /build/
 
 # Supabase local state
 /supabase/.branches
 /supabase/.temp
+
+# Playwright
+/test-results/
+/playwright-report/

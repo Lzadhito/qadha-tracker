@@ -1,0 +1,105 @@
+import { createEffect, createMemo, lazy, onSettled, Show } from "solid-js"
+import type { JSX } from "@solidjs/web"
+import { createRouter, useNavigate, type RouteSectionProps } from "@solidjs/router"
+import { LoadingScreen, NotFound } from "~/components/screens"
+import { requireOnboarded, requireUnonboarded } from "~/lib/guards"
+import { readStoredSession, getSupabase } from "~/lib/supabase"
+import { startOutboxSync } from "~/lib/sync"
+// Home is what people open, so it ships in the first file; other screens load when visited.
+import Log from "~/routes/_app/log"
+
+function Redirect(props: { to: string }) {
+  const navigate = useNavigate()
+  onSettled(() => navigate(props.to, { replace: true }))
+  return null
+}
+
+// Shows its children only once `check` says the user belongs here.
+function Guarded(props: { check: typeof requireOnboarded; children: JSX.Element }) {
+  const navigate = useNavigate()
+  const destination = createMemo(() => props.check())
+  createEffect(destination, (to) => {
+    if (to) navigate(to, { replace: true })
+  })
+  return (
+    <Show when={destination() === null} fallback={<LoadingScreen />}>
+      {props.children}
+    </Show>
+  )
+}
+
+function AppLayout(props: RouteSectionProps) {
+  const navigate = useNavigate()
+
+  // The guard lets a stored-but-expired session through without waiting for the refresh; if the
+  // refresh really ends the session, bounce to sign-in. Supabase being unreachable also reports
+  // INITIAL_SESSION as null but keeps the stored session, so storage is the source of truth.
+  onSettled(() => {
+    startOutboxSync()
+
+    let unsubscribe: (() => void) | undefined
+    let cancelled = false
+    getSupabase().then(
+      (supabase) => {
+        if (cancelled) return
+        const { data } = supabase.auth.onAuthStateChange((event, session) => {
+          if ((event === "SIGNED_OUT" || event === "INITIAL_SESSION") && !session && !readStoredSession()) {
+            navigate("/auth/sign-in", { replace: true })
+          }
+        })
+        unsubscribe = () => data.subscription.unsubscribe()
+      },
+      () => {} // offline before supabase-js was cached: the next call retries
+    )
+    return () => {
+      cancelled = true
+      unsubscribe?.()
+    }
+  })
+
+  return (
+    <Guarded check={requireOnboarded}>
+      <main>{props.children}</main>
+    </Guarded>
+  )
+}
+
+const OnboardingLayout = lazy(() => import("~/routes/_onboarding/layout"))
+
+export const Router = createRouter({
+  routes: [
+    { path: "/auth/sign-in", component: lazy(() => import("~/routes/_auth/sign-in")) },
+    { path: "/auth/sign-up", component: () => <Redirect to="/auth/sign-in" /> },
+    { path: "/auth/callback", component: lazy(() => import("~/routes/_auth/callback")) },
+    {
+      path: "/onboarding",
+      component: (props: RouteSectionProps) => (
+        <Guarded check={requireUnonboarded}>
+          <OnboardingLayout>{props.children}</OnboardingLayout>
+        </Guarded>
+      ),
+      children: [
+        { path: "/basics", component: lazy(() => import("~/routes/_onboarding/basics")) },
+        { path: "/baligh", component: lazy(() => import("~/routes/_onboarding/baligh")) },
+        { path: "/prayers", component: lazy(() => import("~/routes/_onboarding/prayers")) },
+        { path: "/fasting", component: lazy(() => import("~/routes/_onboarding/fasting")) },
+        { path: "/menstruation", component: lazy(() => import("~/routes/_onboarding/menstruation")) },
+        { path: "/review", component: lazy(() => import("~/routes/_onboarding/review")) },
+      ],
+    },
+    {
+      path: "/",
+      component: AppLayout,
+      children: [
+        { path: "/", component: () => <Redirect to="/log" /> },
+        { path: "/log", component: Log },
+        { path: "/history", component: lazy(() => import("~/routes/_app/history/index")) },
+        { path: "/history/:entryId", component: lazy(() => import("~/routes/_app/history/entry")) },
+        { path: "/settings", component: lazy(() => import("~/routes/_app/settings/index")) },
+        { path: "/settings/data", component: lazy(() => import("~/routes/_app/settings/data")) },
+        { path: "/settings/about", component: lazy(() => import("~/routes/_app/settings/about")) },
+      ],
+    },
+    { path: "*404", component: NotFound },
+  ],
+})

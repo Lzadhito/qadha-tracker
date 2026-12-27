@@ -18,12 +18,12 @@ Zero data-loss incidents
 
 1. Tech stack (decided)
 
-Frontend: React + React Router
+Frontend: Solid 2 + Solid Router
 Backend: Supabase (Postgres, Auth, RLS, Edge Functions)
 Styling: Tailwind CSS (or equivalent utility-first)
-State: TanStack Query for server state, React state/Context for local
-Form: React Hook Form + Zod for validation
-i18n: react-i18next (Bahasa Indonesia primary, English secondary)
+State: TanStack Query for server state, Solid signals for local
+Form: native form controls with Solid signals
+i18n: i18next (Bahasa Indonesia primary, English secondary)
 PWA: Vite PWA plugin or equivalent
 Hosting: Netlify
 Form factor: Web only (PWA-installable, mobile-first responsive)

@@ -1,100 +1,72 @@
-import { lazy, Suspense, useState, useEffect } from "react"
-import { Link, useNavigate } from "react-router"
-import { useTranslation } from "react-i18next"
-import { useTheme } from "next-themes"
-import { requireOnboarded } from "~/lib/guards"
-import { signOut } from "~/lib/auth"
-import { getSupabase } from "~/lib/supabase"
-import { getLocalProfile, saveLocalProfile } from "~/lib/local-profile"
-import i18n from "~/lib/i18n"
+import { createSignal, For, lazy, Loading, onSettled, Show } from "solid-js"
+import { useNavigate } from "@solidjs/router"
+import { ChevronRight } from "@lucide/solid"
+import { toast } from "solid-sonner"
+import { Page } from "~/components/screens"
 import { Button } from "~/components/ui/button"
-import { Input } from "~/components/ui/input"
-import { Label } from "~/components/ui/label"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "~/components/ui/select"
-import { Switch } from "~/components/ui/switch"
-import { Separator } from "~/components/ui/separator"
-import { Skeleton } from "~/components/ui/skeleton"
-import { ChevronRight } from "lucide-react"
+import { Field, Input, Select } from "~/components/ui/field"
+import { Skeleton } from "~/components/ui/surface"
+import { signOut } from "~/lib/auth"
+import i18n, { locale, t } from "~/lib/i18n"
+import { getLocalProfile, saveLocalProfile } from "~/lib/local-profile"
 import { useFastingRemaining, usePrayerRemaining } from "~/lib/queries/use-remaining"
-import { toast } from "sonner"
+import { getSupabase, readStoredSession } from "~/lib/supabase"
 
-const AdjustSheet = lazy(() =>
-  import("~/components/prayer/AdjustSheet").then((m) => ({ default: m.AdjustSheet }))
-)
-
-export async function clientLoader() {
-  return requireOnboarded()
-}
+const AdjustSheet = lazy(() => import("~/components/prayer/AdjustSheet").then((m) => ({ default: m.AdjustSheet })))
 
 const LINKS = [
-  { href: "/settings/data", labelKey: "settings.dataPrivacy" },
-  { href: "/settings/about", labelKey: "settings.about" },
-]
+  { href: "/settings/data", label: "settings.dataPrivacy" },
+  { href: "/settings/about", label: "settings.about" },
+] as const
 
 const LOCALES = [
   { value: "id", label: "Bahasa Indonesia" },
   { value: "en", label: "English" },
-]
+] as const
 
-const TIMEZONES = [
-  "Asia/Jakarta",
-  "Asia/Makassar",
-  "Asia/Jayapura",
-  "Asia/Singapore",
-  "Asia/Kuala_Lumpur",
-]
+const TIMEZONES = ["Asia/Jakarta", "Asia/Makassar", "Asia/Jayapura", "Asia/Singapore", "Asia/Kuala_Lumpur"].map(
+  (zone) => ({ value: zone, label: zone })
+)
 
-export default function Settings() {
-  const navigate = useNavigate()
-  const { t } = useTranslation()
-  const { resolvedTheme, setTheme } = useTheme()
-  const [loading, setLoading] = useState(true)
-  const [saving, setSaving] = useState(false)
-  const [displayName, setDisplayName] = useState("")
-  const [locale, setLocale] = useState("en")
-  const [timezone, setTimezone] = useState("Asia/Jakarta")
-  const prayers = usePrayerRemaining()
-  const fasting = useFastingRemaining()
-  const [adjustOpen, setAdjustOpen] = useState(false)
+const row = "flex min-h-12 w-full cursor-pointer items-center justify-between py-3 text-left outline-none hover:bg-muted/50 focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50"
 
-  useEffect(() => {
-    async function load() {
-      const local = getLocalProfile()
-      setDisplayName(local.name ?? "")
+interface Profile {
+  name: string
+  language: "id" | "en"
+  timezone: string
+}
 
-      const supabase = await getSupabase()
-      const { data: { session } } = await supabase.auth.getSession()
-      if (!session) { setLoading(false); return }
-      const { data } = await supabase
-        .from("profiles")
-        .select("locale, timezone")
-        .eq("user_id", session.user.id)
-        .maybeSingle()
-      if (data) {
-        const loc = data.locale ?? "en"
-        setLocale(loc)
-        setTimezone(data.timezone ?? "Asia/Jakarta")
-        i18n.changeLanguage(loc)
-      }
-      setLoading(false)
-    }
-    load()
-  }, [])
+async function loadProfile(): Promise<Profile> {
+  const profile: Profile = { name: getLocalProfile().name ?? "", language: locale(), timezone: "Asia/Jakarta" }
+  const uid = readStoredSession()?.user.id
+  if (!uid) return profile
+  const supabase = await getSupabase()
+  const { data } = await supabase.from("profiles").select("locale, timezone").eq("user_id", uid).maybeSingle()
+  if (data?.locale === "id" || data?.locale === "en") profile.language = data.locale
+  if (data?.timezone) profile.timezone = data.timezone
+  return profile
+}
 
-  const handleSave = async () => {
+function ProfileForm(props: { initial: Profile }) {
+  const [name, setName] = createSignal(() => props.initial.name)
+  const [language, setLanguage] = createSignal(() => props.initial.language)
+  const [timezone, setTimezone] = createSignal(() => props.initial.timezone)
+  const [saving, setSaving] = createSignal(false)
+
+  const save = async () => {
+    const chosen = language()
     setSaving(true)
     try {
-      saveLocalProfile({ name: displayName || undefined })
-
+      saveLocalProfile({ name: name() })
+      const uid = readStoredSession()?.user.id
+      if (!uid) throw new Error("Not signed in")
       const supabase = await getSupabase()
-      const { data: { session } } = await supabase.auth.getSession()
-      if (!session) return
       const { error } = await supabase
         .from("profiles")
-        .update({ locale, timezone })
-        .eq("user_id", session.user.id)
+        .update({ locale: chosen, timezone: timezone() })
+        .eq("user_id", uid)
       if (error) throw error
-      i18n.changeLanguage(locale)
+      await i18n.changeLanguage(chosen)
       toast.success(t("settings.saved"))
     } catch {
       toast.error(t("settings.saveFailed"))
@@ -103,128 +75,97 @@ export default function Settings() {
     }
   }
 
-  const handleSignOut = async () => {
+  return (
+    <form
+      class="space-y-4"
+      onSubmit={(e) => {
+        e.preventDefault()
+        save()
+      }}
+    >
+      <Field label={t("settings.displayName")}>
+        {(id) => (
+          <Input
+            id={id}
+            value={name()}
+            onInput={(e) => setName(e.currentTarget.value)}
+            placeholder={t("settings.displayNamePlaceholder")}
+          />
+        )}
+      </Field>
+      <Field label={t("settings.language")}>
+        {(id) => <Select id={id} value={language()} options={LOCALES} onChange={(v) => setLanguage(v)} />}
+      </Field>
+      <Field label={t("settings.timezone")}>
+        {(id) => <Select id={id} value={timezone()} options={TIMEZONES} onChange={(v) => setTimezone(v)} />}
+      </Field>
+      <Button type="submit" disabled={saving()} class="w-full">
+        {saving() ? t("common.saving") : t("settings.saveProfile")}
+      </Button>
+    </form>
+  )
+}
+
+export default function Settings() {
+  const navigate = useNavigate()
+  const [profile, setProfile] = createSignal<Profile>()
+  const prayers = usePrayerRemaining()
+  const fasting = useFastingRemaining()
+  const [adjustOpen, setAdjustOpen] = createSignal(false)
+
+  onSettled(() => {
+    loadProfile().then((loaded) => {
+      setProfile(() => loaded)
+      if (loaded.language !== i18n.resolvedLanguage) i18n.changeLanguage(loaded.language)
+    })
+  })
+
+  const leave = async () => {
     await signOut()
     navigate("/auth/sign-in")
   }
 
   return (
-    <div className="max-w-lg mx-auto px-4 py-6 space-y-6">
-      <div>
-        <Button variant="ghost" size="sm" onClick={() => navigate("/log")} className="mb-4">
-          ← {t("common.back")}
-        </Button>
-        <h1 className="text-xl font-bold flex items-center gap-2">
-        <img src="/sujud.svg" className="h-6 w-6" alt="" />
-        {t("settings.title")}
-        </h1>
-      </div>
+    <Page title={t("settings.title")} back="/log">
+      <section class="space-y-4">
+        <h2 class="text-lg font-bold">{t("settings.profile")}</h2>
+        <Show when={profile()} fallback={<Skeleton class="h-64" />}>
+          {(loaded) => <ProfileForm initial={loaded()} />}
+        </Show>
+      </section>
 
-      {/* Profile */}
-      <div className="space-y-4">
-        <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">{t("settings.profile")}</h2>
-        {loading ? (
-          <div className="space-y-3">
-            <Skeleton className="h-10 w-full" />
-            <Skeleton className="h-10 w-full" />
-          </div>
-        ) : (
-          <div className="space-y-3">
-            <div className="space-y-1">
-              <Label>{t("settings.displayName")}</Label>
-              <Input
-                value={displayName}
-                onChange={(e) => setDisplayName(e.target.value)}
-                placeholder={t("settings.displayNamePlaceholder")}
-              />
-            </div>
-            <div className="space-y-1">
-              <Label>{t("settings.language")}</Label>
-              <Select value={locale} onValueChange={setLocale}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  {LOCALES.map((l) => (
-                    <SelectItem key={l.value} value={l.value}>{l.label}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-1">
-              <Label>{t("settings.timezone")}</Label>
-              <Select value={timezone} onValueChange={setTimezone}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  {TIMEZONES.map((tz) => (
-                    <SelectItem key={tz} value={tz}>{tz}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <Button onClick={handleSave} disabled={saving} className="w-full">
-              {saving ? t("common.saving") : t("settings.saveProfile")}
-            </Button>
-          </div>
-        )}
-      </div>
-
-      <Separator />
-
-      {/* Appearance */}
-      <div className="space-y-3">
-        <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">{t("settings.appearance")}</h2>
-        <div className="flex items-center justify-between">
-          <Label htmlFor="dark-mode">{t("settings.darkMode")}</Label>
-          <Switch
-            id="dark-mode"
-            checked={resolvedTheme === "dark"}
-            onCheckedChange={(checked) => setTheme(checked ? "dark" : "light")}
-          />
-        </div>
-      </div>
-
-      <Separator />
-
-      {/* Nav links */}
-      <div className="rounded-xl border border-border bg-card divide-y divide-border">
+      <nav class="divide-y divide-border border-y border-border">
         <button
           type="button"
-          disabled={!prayers.data || !fasting.data}
+          disabled={!prayers() || !fasting()}
           onClick={() => setAdjustOpen(true)}
-          className="flex w-full items-center justify-between px-4 py-3 text-left hover:bg-muted/50 transition-colors disabled:opacity-50"
+          class={row}
         >
-          <span className="text-sm">{t("log.adjustRemaining")}</span>
-          <ChevronRight className="w-4 h-4 text-muted-foreground" />
+          {t("log.adjustRemaining")}
+          <ChevronRight class="size-5 text-muted-foreground" />
         </button>
-        {LINKS.map(({ href, labelKey }) => (
-          <Link
-            key={href}
-            to={href}
-            className="flex items-center justify-between px-4 py-3 hover:bg-muted/50 transition-colors"
-          >
-            <span className="text-sm">{t(labelKey)}</span>
-            <ChevronRight className="w-4 h-4 text-muted-foreground" />
-          </Link>
-        ))}
-      </div>
+        <For each={LINKS}>
+          {(link) => (
+            <a href={link.href} class={row}>
+              {t(link.label)}
+              <ChevronRight class="size-5 text-muted-foreground" />
+            </a>
+          )}
+        </For>
+      </nav>
 
-      <Separator />
-
-      <Button
-        variant="outline"
-        className="w-full text-destructive border-destructive/50 hover:bg-destructive/10"
-        onClick={handleSignOut}
-      >
+      <Button variant="outline-destructive" class="w-full" onClick={leave}>
         {t("settings.signOut")}
       </Button>
 
-      <Suspense fallback={null}>
+      <Loading>
         <AdjustSheet
-          open={adjustOpen}
+          open={adjustOpen()}
           onOpenChange={setAdjustOpen}
-          prayerRows={prayers.data ?? []}
-          fastingRemaining={fasting.data?.displayRemaining ?? 0}
+          prayers={prayers() ?? []}
+          fasting={fasting()?.displayRemaining ?? 0}
         />
-      </Suspense>
-    </div>
+      </Loading>
+    </Page>
   )
 }

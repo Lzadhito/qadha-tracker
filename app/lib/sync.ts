@@ -4,6 +4,7 @@ import { queryClient } from "./query-client"
 import { getOps, patchOp, removeOp, setSending, type Op } from "./outbox"
 import { commitSyncedOp } from "./queries/use-remaining"
 import { wibDayRange } from "./wib"
+import { t } from "./i18n"
 
 // Drains the outbox to Supabase, oldest first. Anything that isn't a definite rejection of the data
 // (offline, timeout, paused/cold project, expired session) keeps the op and retries with backoff,
@@ -95,7 +96,7 @@ async function drain() {
         if (!isRejected(err)) throw err
         console.error("Server rejected a queued log; dropping it", op, err)
         removeOp(op.id)
-        import("sonner").then(({ toast }) => toast.error("A log couldn't be saved: the server rejected it."))
+        import("solid-sonner").then(({ toast }) => toast.error(t("common.syncRejected")))
       } finally {
         setSending(null)
       }

@@ -1,86 +1,63 @@
-import { useState, useEffect, useRef } from "react"
-import { useNavigate } from "react-router"
-import { useTranslation } from "react-i18next"
-import { requireOnboarded } from "~/lib/guards"
-import { useHistory } from "~/lib/queries/use-history"
+import { createEffect, createMemo, createSignal, For, Repeat, Show } from "solid-js"
 import { HistoryRow } from "~/components/history/HistoryRow"
-import { Tabs, TabsList, TabsTrigger } from "~/components/ui/tabs"
-import { Button } from "~/components/ui/button"
-import { Skeleton } from "~/components/ui/skeleton"
-import type { ObligationType, EntryType } from "~/lib/queries/use-history"
+import { Page } from "~/components/screens"
+import { Skeleton } from "~/components/ui/surface"
+import { TabsList, TabsRoot } from "~/components/ui/tabs"
+import { t } from "~/lib/i18n"
+import { useHistory, type EntryType, type ObligationType } from "~/lib/queries/use-history"
 
-export async function clientLoader() {
-  return requireOnboarded()
+function Placeholders(props: { count: number }) {
+  return (
+    <div class="space-y-2 py-2">
+      <Repeat count={props.count}>{() => <Skeleton class="h-14" />}</Repeat>
+    </div>
+  )
 }
 
 export default function History() {
-  const { t } = useTranslation()
-  const navigate = useNavigate()
-  const [obligation, setObligation] = useState<ObligationType>("all")
-  const [entryType, setEntryType] = useState<EntryType>("all")
-  const bottomRef = useRef<HTMLDivElement>(null)
-  const entryLabel = (type: string) => t(`history.${type}`, { defaultValue: type })
+  const [obligation, setObligation] = createSignal<ObligationType>("all")
+  const [entryType, setEntryType] = createSignal<EntryType>("all")
+  const history = useHistory(obligation, entryType)
+  const entries = createMemo(() => history().data?.pages.flat() ?? [])
 
-  const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading } =
-    useHistory(obligation, entryType)
-
-  const entries = data?.pages.flat() ?? []
-
-  useEffect(() => {
-    if (!bottomRef.current || !hasNextPage) return
-    const observer = new IntersectionObserver(
-      (entries) => { if (entries[0].isIntersecting) fetchNextPage() },
-      { threshold: 0.1 }
-    )
-    observer.observe(bottomRef.current)
-    return () => observer.disconnect()
-  }, [fetchNextPage, hasNextPage])
+  // Loads the next page when the end of the list comes into view. Observing again after every page
+  // covers a page too short to push the end out of view.
+  const [end, setEnd] = createSignal<HTMLDivElement>()
+  createEffect(
+    () => [end(), history().hasNextPage, entries().length] as const,
+    ([element, hasNextPage]) => {
+      if (!element || !hasNextPage) return
+      const observer = new IntersectionObserver(([entry]) => {
+        if (entry.isIntersecting) history().fetchNextPage()
+      })
+      observer.observe(element)
+      return () => observer.disconnect()
+    }
+  )
 
   return (
-    <div className="max-w-lg mx-auto px-4 py-6">
-      <Button variant="ghost" size="sm" onClick={() => navigate("/log")} className="mb-4">
-        ← {t("common.back")}
-      </Button>
-      <h1 className="text-xl font-bold mb-4 flex items-center gap-2">
-        <img src="/sujud.svg" className="h-6 w-6" alt="" />
-        {t("history.title")}
-      </h1>
-
-      <Tabs value={obligation} onValueChange={(v) => setObligation(v as ObligationType)}>
-        <TabsList className="w-full mb-3">
-          <TabsTrigger value="all" className="flex-1">{t("history.all")}</TabsTrigger>
-          <TabsTrigger value="prayer" className="flex-1">{t("history.prayer")}</TabsTrigger>
-          <TabsTrigger value="fasting" className="flex-1">{t("history.fasting")}</TabsTrigger>
-        </TabsList>
-      </Tabs>
-
-      <Tabs value={entryType} onValueChange={(v) => setEntryType(v as EntryType)}>
-        <TabsList className="w-full mb-4 h-8">
-          {(["all", "qadha", "miss", "adjustment"] as EntryType[]).map((et) => (
-            <TabsTrigger key={et} value={et} className="flex-1 text-xs capitalize">
-              {et === "all" ? t("history.all") : entryLabel(et)}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-      </Tabs>
-
-      <div className="space-y-2">
-        {isLoading
-          ? Array.from({ length: 8 }).map((_, i) => (
-              <Skeleton key={i} className="h-14 w-full rounded-lg" />
-            ))
-          : entries.map((entry) => (
-              <HistoryRow key={`${entry.obligation}-${entry.id}`} entry={entry} />
-            ))}
+    <Page title={t("history.title")} back="/log">
+      <div class="space-y-3">
+        <TabsRoot value={obligation()} onChange={(value) => setObligation(value as ObligationType)}>
+          <TabsList tabs={(["all", "prayer", "fasting"] as const).map((v) => ({ value: v, label: t(`history.${v}`) }))} />
+        </TabsRoot>
+        <TabsRoot value={entryType()} onChange={(value) => setEntryType(value as EntryType)}>
+          <TabsList
+            tabs={(["all", "qadha", "miss", "adjustment"] as const).map((v) => ({ value: v, label: t(`history.${v}`) }))}
+          />
+        </TabsRoot>
       </div>
-
-      {isFetchingNextPage && (
-        <div className="mt-4 space-y-2">
-          <Skeleton className="h-14 w-full rounded-lg" />
-          <Skeleton className="h-14 w-full rounded-lg" />
+      <Show when={!history().isLoading} fallback={<Placeholders count={8} />}>
+        <div class="divide-y divide-border">
+          <For each={entries()} fallback={<p class="py-8 text-center text-muted-foreground">{t("history.empty")}</p>}>
+            {(entry) => <HistoryRow entry={entry} />}
+          </For>
         </div>
-      )}
-      <div ref={bottomRef} className="h-4" />
-    </div>
+      </Show>
+      <Show when={history().isFetchingNextPage}>
+        <Placeholders count={2} />
+      </Show>
+      <div ref={setEnd} class="h-4" />
+    </Page>
   )
 }

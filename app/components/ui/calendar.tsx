@@ -1,245 +1,112 @@
-"use client"
-
-import * as React from "react"
-import { format } from "date-fns"
-import {
-  ChevronDownIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
-} from "lucide-react"
-import {
-  DayPicker,
-  getDefaultClassNames,
-  type DayButton,
-} from "react-day-picker"
-
-import { useTranslation } from "react-i18next"
-
+import { Show } from "solid-js"
+import type { JSX } from "@solidjs/web"
+import * as Kobalte from "@kobalte/core/calendar"
+import { ChevronLeft, ChevronRight } from "@lucide/solid"
+import { locale, t } from "~/lib/i18n"
 import { cn } from "~/lib/utils"
-import { Button, buttonVariants } from "~/components/ui/button"
 
-// "yyyy-MM-dd" -> qadha done that day. The day button reads its own count from here.
-const DayCountsContext = React.createContext<Map<string, number>>(new Map())
-const EMPTY_COUNTS = new Map<string, number>()
-const MAX_DOTS = 5
+const arrow =
+  "grid size-11 cursor-pointer place-items-center rounded-lg outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
 
-function Calendar({
-  className,
-  classNames,
-  showOutsideDays = true,
-  captionLayout = "label",
-  buttonVariant = "ghost",
-  formatters,
-  components,
-  counts,
-  ...props
-}: React.ComponentProps<typeof DayPicker> & {
-  buttonVariant?: React.ComponentProps<typeof Button>["variant"]
-  counts?: Map<string, number>
+// A month of days, moving between months. The pickers and the overview below differ only in how a
+// day looks and what tapping it does.
+export function MonthGrid(props: {
+  root: Kobalte.CalendarRootOptions
+  dayLabel?: (date: Date) => string
+  day: string
+  onDayClick?: (date: Date) => void
+  // Drawn over the lower part of a day; the day itself stays the button.
+  marks?: (date: Date) => JSX.Element
 }) {
-  const defaultClassNames = getDefaultClassNames()
-
   return (
-    <DayCountsContext.Provider value={counts ?? EMPTY_COUNTS}>
-    <DayPicker
-      showOutsideDays={showOutsideDays}
-      className={cn(
-        "group/calendar bg-background p-3 [--cell-size:--spacing(8)] [[data-slot=card-content]_&]:bg-transparent [[data-slot=popover-content]_&]:bg-transparent",
-        String.raw`rtl:**:[.rdp-button\_next>svg]:rotate-180`,
-        String.raw`rtl:**:[.rdp-button\_previous>svg]:rotate-180`,
-        className
-      )}
-      captionLayout={captionLayout}
-      formatters={{
-        formatMonthDropdown: (date) => format(date, "MMM"),
-        ...formatters,
-      }}
-      classNames={{
-        root: cn("w-fit", defaultClassNames.root),
-        months: cn(
-          "relative flex flex-col gap-4 md:flex-row",
-          defaultClassNames.months
-        ),
-        month: cn("flex w-full flex-col gap-4", defaultClassNames.month),
-        nav: cn(
-          "absolute inset-x-0 top-0 flex w-full items-center justify-between gap-1",
-          defaultClassNames.nav
-        ),
-        button_previous: cn(
-          buttonVariants({ variant: buttonVariant }),
-          "size-(--cell-size) p-0 select-none aria-disabled:opacity-50",
-          defaultClassNames.button_previous
-        ),
-        button_next: cn(
-          buttonVariants({ variant: buttonVariant }),
-          "size-(--cell-size) p-0 select-none aria-disabled:opacity-50",
-          defaultClassNames.button_next
-        ),
-        month_caption: cn(
-          "flex h-(--cell-size) w-full items-center justify-center px-(--cell-size)",
-          defaultClassNames.month_caption
-        ),
-        dropdowns: cn(
-          "flex h-(--cell-size) w-full items-center justify-center gap-1.5 text-sm font-medium",
-          defaultClassNames.dropdowns
-        ),
-        dropdown_root: cn(
-          "relative rounded-md border border-input shadow-xs has-focus:border-ring has-focus:ring-[3px] has-focus:ring-ring/50",
-          defaultClassNames.dropdown_root
-        ),
-        dropdown: cn(
-          "absolute inset-0 bg-popover opacity-0",
-          defaultClassNames.dropdown
-        ),
-        caption_label: cn(
-          "font-medium select-none",
-          captionLayout === "label"
-            ? "text-sm"
-            : "flex h-8 items-center gap-1 rounded-md pr-1 pl-2 text-sm [&>svg]:size-3.5 [&>svg]:text-muted-foreground",
-          defaultClassNames.caption_label
-        ),
-        month_grid: "w-full border-collapse",
-        weekdays: cn("flex", defaultClassNames.weekdays),
-        weekday: cn(
-          "flex-1 rounded-md text-[0.8rem] font-normal text-muted-foreground select-none",
-          defaultClassNames.weekday
-        ),
-        week: cn("mt-2 flex w-full", defaultClassNames.week),
-        week_number_header: cn(
-          "w-(--cell-size) select-none",
-          defaultClassNames.week_number_header
-        ),
-        week_number: cn(
-          "text-[0.8rem] text-muted-foreground select-none",
-          defaultClassNames.week_number
-        ),
-        day: cn(
-          "group/day relative aspect-square h-full w-full p-0 text-center select-none [&:last-child[data-selected=true]_button]:rounded-r-md",
-          props.showWeekNumber
-            ? "[&:nth-child(2)[data-selected=true]_button]:rounded-l-md"
-            : "[&:first-child[data-selected=true]_button]:rounded-l-md",
-          defaultClassNames.day
-        ),
-        range_start: cn(
-          "rounded-l-md bg-accent",
-          defaultClassNames.range_start
-        ),
-        range_middle: cn("rounded-none", defaultClassNames.range_middle),
-        range_end: cn("rounded-r-md bg-accent", defaultClassNames.range_end),
-        today: cn(
-          "rounded-md bg-accent text-accent-foreground ring-1 ring-inset ring-primary/50 data-[selected=true]:rounded-none",
-          defaultClassNames.today
-        ),
-        outside: cn(
-          "text-muted-foreground aria-selected:text-muted-foreground",
-          defaultClassNames.outside
-        ),
-        disabled: cn(
-          "text-muted-foreground opacity-50",
-          defaultClassNames.disabled
-        ),
-        hidden: cn("invisible", defaultClassNames.hidden),
-        ...classNames,
-      }}
-      components={{
-        Root: ({ className, rootRef, ...props }) => {
-          return (
-            <div
-              data-slot="calendar"
-              ref={rootRef}
-              className={cn(className)}
-              {...props}
-            />
-          )
-        },
-        Chevron: ({ className, orientation, ...props }) => {
-          if (orientation === "left") {
-            return (
-              <ChevronLeftIcon className={cn("size-4", className)} {...props} />
-            )
-          }
+    <Kobalte.Root {...props.root} locale={locale()}>
+      <Kobalte.Header class="flex items-center justify-between">
+        <Kobalte.PrevTrigger aria-label={t("calendar.previous")} class={arrow}>
+          <ChevronLeft class="size-5" />
+        </Kobalte.PrevTrigger>
+        <Kobalte.Heading class="text-lg font-semibold" />
+        <Kobalte.NextTrigger aria-label={t("calendar.next")} class={arrow}>
+          <ChevronRight class="size-5" />
+        </Kobalte.NextTrigger>
+      </Kobalte.Header>
+      <Kobalte.Body>
+        <Kobalte.Grid weekDayFormat="short" class="block w-full">
+          <Kobalte.GridHeader class="block">
+            <Kobalte.GridHeaderRow class="grid grid-cols-7 pb-1.5">
+              {(weekDay) => (
+                <Kobalte.GridHeaderCell class="text-[13px] font-normal text-muted-foreground">
+                  {weekDay()}
+                </Kobalte.GridHeaderCell>
+              )}
+            </Kobalte.GridHeaderRow>
+          </Kobalte.GridHeader>
+          <Kobalte.GridBody class="grid gap-y-1.5">
+            {(week) => (
+              <Kobalte.GridBodyRow weekIndex={week()} class="grid grid-cols-7 gap-x-1">
+                {(date) => (
+                  <Show when={date()}>
+                    {(day) => (
+                      <Kobalte.GridBodyCell date={day()} class="relative block p-0">
+                        <Kobalte.GridBodyCellTrigger
+                          class={cn(
+                            "block w-full cursor-pointer rounded-lg text-center text-sm outline-none select-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+                            props.day
+                          )}
+                          onClick={() => props.onDayClick?.(day())}
+                          {...(props.dayLabel ? { "aria-label": props.dayLabel(day()) } : {})}
+                        />
+                        {props.marks?.(day())}
+                      </Kobalte.GridBodyCell>
+                    )}
+                  </Show>
+                )}
+              </Kobalte.GridBodyRow>
+            )}
+          </Kobalte.GridBody>
+        </Kobalte.Grid>
+      </Kobalte.Body>
+    </Kobalte.Root>
+  )
+}
 
-          if (orientation === "right") {
-            return (
-              <ChevronRightIcon
-                className={cn("size-4", className)}
-                {...props}
-              />
-            )
-          }
+const pickerDay =
+  "py-2 data-[disabled]:cursor-default data-[disabled]:opacity-40 data-[outside-month]:text-muted-foreground data-[selected]:bg-secondary data-[selected]:font-semibold data-[today]:ring-2 data-[today]:ring-primary/50 data-[today]:ring-inset"
 
-          return (
-            <ChevronDownIcon className={cn("size-4", className)} {...props} />
-          )
-        },
-        DayButton: CalendarDayButton,
-        WeekNumber: ({ children, ...props }) => {
-          return (
-            <td {...props}>
-              <div className="flex size-(--cell-size) items-center justify-center text-center">
-                {children}
-              </div>
-            </td>
-          )
-        },
-        ...components,
-      }}
-      {...props}
+// Picks one day up to today.
+export function DayPicker(props: { value: Date | null; onChange: (date: Date) => void }) {
+  return (
+    <MonthGrid
+      root={{ selectionMode: "single", value: props.value, onChange: props.onChange, maxValue: new Date() }}
+      day={cn(pickerDay, "data-[selected]:bg-primary data-[selected]:text-primary-foreground")}
     />
-    </DayCountsContext.Provider>
   )
 }
 
-function CalendarDayButton({
-  className,
-  day,
-  modifiers,
-  children,
-  ...props
-}: React.ComponentProps<typeof DayButton>) {
-  const defaultClassNames = getDefaultClassNames()
-  const { t } = useTranslation()
-  const count = React.useContext(DayCountsContext).get(format(day.date, "yyyy-MM-dd")) ?? 0
+export interface DayRange {
+  start: Date
+  end: Date
+}
 
-  const ref = React.useRef<HTMLButtonElement>(null)
-  React.useEffect(() => {
-    if (modifiers.focused) ref.current?.focus()
-  }, [modifiers.focused])
-
+// Picks a day, and with a second tap a range, up to today. `onChange` also gets the first tap, as a
+// range of one day, so a single day never needs two taps.
+export function RangePicker(props: { value: DayRange; onChange: (range: DayRange) => void }) {
+  let secondTap = false
   return (
-    <Button
-      ref={ref}
-      variant="ghost"
-      size="icon"
-      data-day={day.date.toLocaleDateString()}
-      data-selected-single={
-        modifiers.selected &&
-        !modifiers.range_start &&
-        !modifiers.range_end &&
-        !modifiers.range_middle
-      }
-      data-range-start={modifiers.range_start}
-      data-range-end={modifiers.range_end}
-      data-range-middle={modifiers.range_middle}
-      className={cn(
-        "relative flex aspect-square size-auto w-full min-w-(--cell-size) flex-col gap-1 leading-none font-normal group-data-[focused=true]/day:relative group-data-[focused=true]/day:z-10 group-data-[focused=true]/day:border-ring group-data-[focused=true]/day:ring-[3px] group-data-[focused=true]/day:ring-ring/50 data-[range-end=true]:rounded-md data-[range-end=true]:rounded-r-md data-[range-end=true]:bg-primary data-[range-end=true]:text-primary-foreground data-[range-middle=true]:rounded-none data-[range-middle=true]:bg-accent data-[range-middle=true]:text-accent-foreground data-[range-start=true]:rounded-md data-[range-start=true]:rounded-l-md data-[range-start=true]:bg-primary data-[range-start=true]:text-primary-foreground data-[selected-single=true]:bg-primary data-[selected-single=true]:text-primary-foreground dark:hover:text-accent-foreground [&>span]:text-xs [&>span]:opacity-70",
-        defaultClassNames.day,
-        className
+    <MonthGrid
+      root={{
+        selectionMode: "range",
+        value: props.value,
+        onChange: (range) => props.onChange(range),
+        maxValue: new Date(),
+      }}
+      day={cn(
+        pickerDay,
+        "data-[selection-end]:bg-primary data-[selection-end]:text-primary-foreground data-[selection-start]:bg-primary data-[selection-start]:text-primary-foreground"
       )}
-      {...props}
-    >
-      {children}
-      {count > 0 && (
-        <div
-          aria-hidden
-          className="absolute bottom-1 flex items-center gap-0.5 text-[10px] leading-none font-medium text-primary in-data-[selected-single=true]:text-primary-foreground"
-        >
-          {count > MAX_DOTS ? count : Array.from({ length: count }, (_, i) => <span key={i} className="size-1 rounded-full bg-current" />)}
-        </div>
-      )}
-      {count > 0 && <span className="sr-only">{t("calendar.hasQadha", { count })}</span>}
-    </Button>
+      onDayClick={(day) => {
+        if (!secondTap && day <= new Date()) props.onChange({ start: day, end: day })
+        secondTap = !secondTap
+      }}
+    />
   )
 }
-
-export { Calendar, CalendarDayButton }

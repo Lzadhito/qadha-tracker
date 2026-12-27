@@ -1,29 +1,23 @@
-import { Outlet, useLocation } from "react-router"
-import { requireUnonboarded } from "~/lib/guards"
+import { For } from "solid-js"
+import type { JSX } from "@solidjs/web"
+import { useLocation } from "@solidjs/router"
 
 const STEPS = ["basics", "baligh", "prayers", "fasting", "menstruation", "review"]
 
-export async function clientLoader() {
-  return requireUnonboarded()
-}
-
-export default function OnboardingLayout() {
+export default function OnboardingLayout(props: { children?: JSX.Element }) {
   const location = useLocation()
-  const currentPath = location.pathname.split("/").pop() || ""
-  const currentStep = STEPS.indexOf(currentPath)
-  const progress = currentStep === -1 ? 0 : ((currentStep + 1) / STEPS.length) * 100
+  const step = () => STEPS.indexOf(location.pathname.split("/").pop() ?? "")
 
   return (
-    <div className="min-h-screen bg-background">
-      <div className="h-1 bg-muted">
-        <div
-          className="h-full bg-primary transition-all duration-300"
-          style={{ width: `${progress}%` }}
-        />
+    <main>
+      <div class="bg-secondary pt-4" aria-hidden="true">
+        <div class="mx-auto flex max-w-lg gap-1.5 px-5">
+          <For each={STEPS}>
+            {(_, i) => <span class={["h-1.5 flex-1 rounded-full", i() <= step() ? "bg-primary" : "bg-background"]} />}
+          </For>
+        </div>
       </div>
-      <div className="max-w-2xl mx-auto px-4 py-8">
-        <Outlet />
-      </div>
-    </div>
+      {props.children}
+    </main>
   )
 }

@@ -1,81 +1,68 @@
-import { useState } from "react"
-import { useTranslation } from "react-i18next"
+import { createSignal, Show } from "solid-js"
 import { format } from "date-fns"
 import { Button } from "~/components/ui/button"
-import { Input } from "~/components/ui/input"
-import { Label } from "~/components/ui/label"
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from "~/components/ui/sheet"
-import { Calendar } from "~/components/ui/calendar"
+import { DayPicker } from "~/components/ui/calendar"
+import { Field, Input } from "~/components/ui/field"
+import { Sheet } from "~/components/ui/sheet"
+import { t } from "~/lib/i18n"
 import { logFasting } from "~/lib/log-actions"
 
-function nowTimeStr() {
-  const n = new Date()
-  return `${String(n.getHours()).padStart(2, "0")}:${String(n.getMinutes()).padStart(2, "0")}`
-}
-
-interface FastingLogSheetProps {
-  open: boolean
-  onOpenChange: (open: boolean) => void
+function at(date: Date, time: string): string {
+  const [h, m] = time.split(":").map(Number)
+  const d = new Date(date)
+  d.setHours(h, m, 0, 0)
+  return d.toISOString()
 }
 
 // Lazy-loaded (calendar + dialog).
-export function FastingLogSheet({ open, onOpenChange }: FastingLogSheetProps) {
-  const { t } = useTranslation()
-  const [qadhaDate, setQadhaDate] = useState<Date | undefined>()
-  const [qadhaTime, setQadhaTime] = useState("12:00")
+export function FastingLogSheet(props: { open: boolean; onOpenChange: (open: boolean) => void }) {
+  return (
+    <Sheet open={props.open} onOpenChange={props.onOpenChange} title={t("fastingCard.whenFast")}>
+      <FastingForm onDone={() => props.onOpenChange(false)} />
+    </Sheet>
+  )
+}
 
-  const buildLoggedAt = (date: Date, time: string): string => {
-    const [h, m] = time.split(":").map(Number)
-    const d = new Date(date)
-    d.setHours(h, m, 0, 0)
-    return d.toISOString()
-  }
+// Mounted only while the sheet is open, so every opening starts blank.
+function FastingForm(props: { onDone: () => void }) {
+  const [date, setDate] = createSignal<Date | null>(null)
+  const [time, setTime] = createSignal("12:00")
 
-  const logQadha = (date?: Date, time?: string) => {
-    logFasting(date ? buildLoggedAt(date, time ?? "12:00") : undefined)
-    onOpenChange(false)
-    setQadhaDate(undefined)
-    setQadhaTime("12:00")
+  const log = (loggedAt?: string) => {
+    logFasting(loggedAt)
+    props.onDone()
   }
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="bottom">
-        <SheetHeader>
-          <SheetTitle>{t("fastingCard.whenFast")}</SheetTitle>
-        </SheetHeader>
-        <div className="py-4 space-y-3 px-4">
-          <Button className="w-full" onClick={() => logQadha()}>
-            {t("common.rightNow")}
-          </Button>
-          <div className="flex items-center gap-3">
-            <div className="flex-1 border-t border-border" />
-            <span className="text-xs text-muted-foreground">{t("fastingCard.orChooseDateTime")}</span>
-            <div className="flex-1 border-t border-border" />
-          </div>
-          <Calendar
-            mode="single"
-            selected={qadhaDate}
-            onSelect={(d) => { setQadhaDate(d); if (d) setQadhaTime(nowTimeStr()) }}
-            disabled={(d) => d > new Date()}
-            className="mx-auto"
-          />
-          {qadhaDate && (
-            <div className="space-y-1">
-              <Label className="text-xs">{t("fastingCard.time")}</Label>
-              <Input type="time" value={qadhaTime} onChange={(e) => setQadhaTime(e.target.value)} />
-            </div>
+    <>
+      <Button class="w-full" onClick={() => log()}>
+        {t("common.rightNow")}
+      </Button>
+      <p class="text-center text-sm text-muted-foreground">{t("fastingCard.orChooseDateTime")}</p>
+      <DayPicker
+        value={date()}
+        onChange={(day) => {
+          setDate(day)
+          setTime(format(new Date(), "HH:mm"))
+        }}
+      />
+      <Show when={date()}>
+        <Field label={t("fastingCard.time")}>
+          {(id) => (
+            <Input id={id} type="time" value={time()} onInput={(e) => setTime(e.currentTarget.value)} />
           )}
-          <Button
-            variant="outline"
-            className="w-full"
-            disabled={!qadhaDate}
-            onClick={() => qadhaDate && logQadha(qadhaDate, qadhaTime)}
-          >
-            {qadhaDate ? t("fastingCard.logForAt", { date: format(qadhaDate, "d MMM yyyy"), time: qadhaTime }) : t("fastingCard.selectDateAbove")}
-          </Button>
-        </div>
-      </SheetContent>
-    </Sheet>
+        </Field>
+      </Show>
+      <Button
+        variant="outline"
+        class="w-full"
+        disabled={!date() || !time()}
+        onClick={() => log(at(date()!, time()))}
+      >
+        {date()
+          ? t("fastingCard.logForAt", { date: format(date()!, "d MMM yyyy"), time: time() })
+          : t("fastingCard.selectDateAbove")}
+      </Button>
+    </>
   )
 }

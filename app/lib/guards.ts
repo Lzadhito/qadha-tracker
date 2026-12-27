@@ -1,57 +1,48 @@
-import { redirect } from "react-router"
 import { getSupabase, readStoredSession } from "./supabase"
 
-export async function requireAuth() {
-  const stored = readStoredSession()
-  if (stored) return stored
+// Each guard answers where to go instead, or null to stay. The home page answers from storage
+// without waiting, so it also opens offline.
+type Destination = string | null
 
+async function currentUid(): Promise<string | undefined> {
+  const stored = readStoredSession()
+  if (stored) return stored.user.id
   const supabase = await getSupabase()
-  const {
-    data: { session },
-  } = await supabase.auth.getSession()
-  if (!session) {
-    throw redirect("/auth/sign-in")
-  }
-  return session
+  const { data } = await supabase.auth.getSession()
+  return data.session?.user.id
+}
+
+// Throws when the server can't be asked: guessing "not onboarded" would send an existing user
+// through onboarding again and add their starting counts twice.
+async function fetchOnboardedAt(uid: string): Promise<string | null> {
+  const supabase = await getSupabase()
+  const { data, error } = await supabase.from("profiles").select("onboarded_at").eq("user_id", uid).maybeSingle()
+  if (error) throw error
+  return data?.onboarded_at ?? null
 }
 
 // onboarded_at is write-once in the DB and uid-keyed, so a cached flag can't go stale.
 // Never cleared on sign-out: it stays valid for that uid.
 const onboardedFlag = (uid: string) => `qadha:onboarded:${uid}`
 
-export async function requireOnboarded() {
-  const session = await requireAuth()
-
-  if (localStorage.getItem(onboardedFlag(session.user.id))) {
-    return { session, profile: null }
-  }
-
-  const supabase = await getSupabase()
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("onboarded_at")
-    .eq("user_id", session.user.id)
-    .maybeSingle()
-
-  if (!profile?.onboarded_at) {
-    throw redirect("/onboarding/basics")
-  }
-  localStorage.setItem(onboardedFlag(session.user.id), profile.onboarded_at)
-  return { session, profile }
+export function requireOnboarded(): Destination | Promise<Destination> {
+  const stored = readStoredSession()
+  if (stored && localStorage.getItem(onboardedFlag(stored.user.id))) return null
+  return checkOnboarded()
 }
 
-export async function requireUnonboarded() {
-  const session = await requireAuth()
+async function checkOnboarded(): Promise<Destination> {
+  const uid = await currentUid()
+  if (!uid) return "/auth/sign-in"
+  if (localStorage.getItem(onboardedFlag(uid))) return null
+  const onboardedAt = await fetchOnboardedAt(uid)
+  if (!onboardedAt) return "/onboarding/basics"
+  localStorage.setItem(onboardedFlag(uid), onboardedAt)
+  return null
+}
 
-  const supabase = await getSupabase()
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("onboarded_at")
-    .eq("user_id", session.user.id)
-    .maybeSingle()
-
-  if (profile?.onboarded_at) {
-    throw redirect("/")
-  }
-  return { session, profile }
+export async function requireUnonboarded(): Promise<Destination> {
+  const uid = await currentUid()
+  if (!uid) return "/auth/sign-in"
+  return (await fetchOnboardedAt(uid)) ? "/log" : null
 }
