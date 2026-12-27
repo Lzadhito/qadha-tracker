@@ -149,7 +149,10 @@ export class SupabaseStub {
       const upsert = headers.prefer?.includes("merge-duplicates")
       const stored: Row[] = []
       for (const row of incoming) {
-        const existing = row[key] === undefined ? undefined : this.tables[table].find((r) => r[key] === row[key])
+        const keys = key.split(",")
+        const existing = keys.some((k) => row[k] === undefined)
+          ? undefined
+          : this.tables[table].find((r) => keys.every((k) => r[k] === row[k]))
         if (existing && !upsert) return reply(409, { code: "23505", message: "duplicate key" })
         if (existing) stored.push(Object.assign(existing, row))
         else {

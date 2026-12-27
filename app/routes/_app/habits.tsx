@@ -21,7 +21,7 @@ import {
   type HabitStore,
 } from "~/lib/habits"
 import { locale, t } from "~/lib/i18n"
-import { syncHabits } from "~/lib/habit-sync"
+import { startHabitSync } from "~/lib/habit-sync"
 import { wibDateKey } from "~/lib/wib"
 import { cn } from "~/lib/utils"
 
@@ -221,11 +221,16 @@ function NewHabit(props: { onDone: () => void }) {
 export default function Habits() {
   const store = useHabitStore()
   const [adding, setAdding] = createSignal(false)
-  const today = wibDateKey()
+  // The app can stay open past midnight.
+  const [today, setToday] = createSignal(wibDateKey())
   onSettled(() => {
-    syncHabits().catch(() => {
-      // offline or Supabase paused: the phone's copy stays in use and the next visit tries again
-    })
+    const refresh = () => setToday(wibDateKey())
+    document.addEventListener("visibilitychange", refresh)
+    const stopSync = startHabitSync()
+    return () => {
+      document.removeEventListener("visibilitychange", refresh)
+      stopSync()
+    }
   })
 
   return (
@@ -234,7 +239,7 @@ export default function Habits() {
 
       <Show when={store().habits.length > 0} fallback={<p class="text-muted-foreground">{t("habits.empty")}</p>}>
         <div class="space-y-3">
-          <For each={store().habits}>{(habit) => <HabitCard habit={habit} store={store()} today={today} />}</For>
+          <For each={store().habits}>{(habit) => <HabitCard habit={habit} store={store()} today={today()} />}</For>
         </div>
       </Show>
 
