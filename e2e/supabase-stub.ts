@@ -3,7 +3,7 @@ import type { BrowserContext, Route } from "@playwright/test"
 // Just enough of Supabase Auth and PostgREST for this app, held in memory per test.
 
 export type Row = Record<string, unknown>
-type Table = "profiles" | "prayer_ledger" | "fasting_ledger"
+type Table = "profiles" | "prayer_ledger" | "fasting_ledger" | "habits" | "habit_logs" | "habit_groups" | "habit_group_members"
 
 export const UID = "00000000-0000-4000-8000-000000000001"
 
@@ -63,7 +63,10 @@ function matchesOr(row: Row, value: string): boolean {
 
 export class SupabaseStub {
   offline = false
-  tables: Record<Table, Row[]> = { profiles: [], prayer_ledger: [], fasting_ledger: [] }
+  tables: Record<Table, Row[]> = { profiles: [], prayer_ledger: [], fasting_ledger: [], habits: [], habit_logs: [], habit_groups: [], habit_group_members: [] }
+  // What another member shares, out of sight until this user joins with the group's code
+  hiddenGroups: Row[] = []
+  hiddenHabits: Row[] = []
   // Every request that reached the "server", as "METHOD path"
   calls: string[] = []
 
@@ -108,8 +111,17 @@ export class SupabaseStub {
 
     const path = url.pathname.slice("/rest/v1/".length)
     if (path === "rpc/delete_account") {
-      this.tables = { profiles: [], prayer_ledger: [], fasting_ledger: [] }
+      this.tables = { profiles: [], prayer_ledger: [], fasting_ledger: [], habits: [], habit_logs: [], habit_groups: [], habit_group_members: [] }
       return reply(204)
+    }
+
+    if (path === "rpc/join_habit_group") {
+      const { code } = request.postDataJSON() as { code: string }
+      const group = this.hiddenGroups.find((g) => g.invite_code === code)
+      if (!group) return reply(400, { code: "P0001", message: "invite code not found" })
+      this.tables.habit_groups.push(group)
+      this.tables.habits.push(...this.hiddenHabits)
+      return reply(200, group.id)
     }
 
     const table = path as Table
@@ -148,7 +160,10 @@ export class SupabaseStub {
       const upsert = headers.prefer?.includes("merge-duplicates")
       const stored: Row[] = []
       for (const row of incoming) {
-        const existing = row[key] === undefined ? undefined : this.tables[table].find((r) => r[key] === row[key])
+        const keys = key.split(",")
+        const existing = keys.some((k) => row[k] === undefined)
+          ? undefined
+          : this.tables[table].find((r) => keys.every((k) => r[k] === row[k]))
         if (existing && !upsert) return reply(409, { code: "23505", message: "duplicate key" })
         if (existing) stored.push(Object.assign(existing, row))
         else {
