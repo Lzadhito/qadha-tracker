@@ -48,14 +48,21 @@ END;
 $$;
 
 ALTER TABLE "habit_groups" ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "habit_groups_select" ON "habit_groups";
 CREATE POLICY "habit_groups_select" ON "habit_groups" FOR SELECT USING (created_by = auth.uid() OR public.is_habit_group_member(id));
+DROP POLICY IF EXISTS "habit_groups_insert" ON "habit_groups";
 CREATE POLICY "habit_groups_insert" ON "habit_groups" FOR INSERT WITH CHECK (created_by = auth.uid());
+DROP POLICY IF EXISTS "habit_groups_update" ON "habit_groups";
 CREATE POLICY "habit_groups_update" ON "habit_groups" FOR UPDATE USING (created_by = auth.uid());
+DROP POLICY IF EXISTS "habit_groups_delete" ON "habit_groups";
 CREATE POLICY "habit_groups_delete" ON "habit_groups" FOR DELETE USING (created_by = auth.uid());
 
 ALTER TABLE "habit_group_members" ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "habit_group_members_select" ON "habit_group_members";
 CREATE POLICY "habit_group_members_select" ON "habit_group_members" FOR SELECT USING (user_id = auth.uid() OR public.is_habit_group_member(group_id));
+DROP POLICY IF EXISTS "habit_group_members_insert" ON "habit_group_members";
 CREATE POLICY "habit_group_members_insert" ON "habit_group_members" FOR INSERT WITH CHECK (user_id = auth.uid() AND EXISTS (SELECT 1 FROM habit_groups g WHERE g.id = group_id AND g.created_by = auth.uid()));
+DROP POLICY IF EXISTS "habit_group_members_delete" ON "habit_group_members";
 CREATE POLICY "habit_group_members_delete" ON "habit_group_members" FOR DELETE USING (user_id = auth.uid());
 
 -- Habits: the owner writes; the group reads. Policies read the habit row itself, not a lookup of
@@ -63,12 +70,15 @@ CREATE POLICY "habit_group_members_delete" ON "habit_group_members" FOR DELETE U
 DROP POLICY IF EXISTS "habits_self_select" ON "habits";
 DROP POLICY IF EXISTS "habits_self_update" ON "habits";
 DROP POLICY IF EXISTS "habits_self_insert" ON "habits";
+DROP POLICY IF EXISTS "habits_select" ON "habits";
 CREATE POLICY "habits_select" ON "habits" FOR SELECT USING (
 	auth.uid() = "user_id" OR (group_id IS NOT NULL AND public.is_habit_group_member(group_id))
 );
+DROP POLICY IF EXISTS "habits_insert" ON "habits";
 CREATE POLICY "habits_insert" ON "habits" FOR INSERT WITH CHECK (
 	auth.uid() = "user_id" AND (group_id IS NULL OR public.is_habit_group_member(group_id))
 );
+DROP POLICY IF EXISTS "habits_update" ON "habits";
 CREATE POLICY "habits_update" ON "habits" FOR UPDATE USING (auth.uid() = "user_id") WITH CHECK (
 	auth.uid() = "user_id" AND (group_id IS NULL OR public.is_habit_group_member(group_id))
 );
@@ -77,8 +87,12 @@ CREATE POLICY "habits_update" ON "habits" FOR UPDATE USING (auth.uid() = "user_i
 DROP POLICY IF EXISTS "habit_logs_self_select" ON "habit_logs";
 DROP POLICY IF EXISTS "habit_logs_self_update" ON "habit_logs";
 DROP POLICY IF EXISTS "habit_logs_self_delete" ON "habit_logs";
+DROP POLICY IF EXISTS "habit_logs_select" ON "habit_logs";
 CREATE POLICY "habit_logs_select" ON "habit_logs" FOR SELECT USING (public.is_habit_visible(habit_id));
+DROP POLICY IF EXISTS "habit_logs_update" ON "habit_logs";
 CREATE POLICY "habit_logs_update" ON "habit_logs" FOR UPDATE USING (public.is_habit_visible(habit_id)) WITH CHECK (auth.uid() = "user_id" AND public.is_habit_visible(habit_id));
+DROP POLICY IF EXISTS "habit_logs_delete" ON "habit_logs";
 CREATE POLICY "habit_logs_delete" ON "habit_logs" FOR DELETE USING (public.is_habit_visible(habit_id));
 DROP POLICY IF EXISTS "habit_logs_self_insert" ON "habit_logs";
+DROP POLICY IF EXISTS "habit_logs_insert" ON "habit_logs";
 CREATE POLICY "habit_logs_insert" ON "habit_logs" FOR INSERT WITH CHECK (auth.uid() = "user_id" AND public.is_habit_visible(habit_id));
