@@ -4,7 +4,7 @@ A web app for Muslims to track and manage missed (*qadha*) prayers and Ramadan f
 
 > **Fiqh basis:** Built on the **jumhur** (majority) position that qadha is obligatory for all missed prayers. Note: Ibn Taymiyyah held that prayers missed out of deliberate neglect require repentance rather than make-up — this app does not implement that view.
 
-Production: https://muslimtracker.lzadhito.com (hosted on Netlify). In Supabase → Authentication → URL Configuration, set the Site URL to this address and add `https://muslimtracker.lzadhito.com/auth/callback` to Redirect URLs.
+Production: https://istiqamah.lzadhito.com (hosted on Netlify). In Supabase → Authentication → URL Configuration, set the Site URL to this address and add `https://istiqamah.lzadhito.com/auth/callback` to Redirect URLs.
 
 ## Features
 
