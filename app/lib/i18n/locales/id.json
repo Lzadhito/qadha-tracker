@@ -301,6 +301,15 @@
       "count": "Dzikir|Sedekah|Halaman buku",
       "quit": "Rokok|Game|Gula",
       "tasks": "Beresin kamar|Kamar mandi|Halaman belakang"
-    }
+    },
+    "shareWith": "Bagikan ke",
+    "onlyMe": "Hanya saya",
+    "groups": "Grup",
+    "noGroups": "Belum ada grup. Buat grup untuk keluarga atau pasangan, lalu bagikan kodenya.",
+    "groupFailed": "Grup belum bisa diproses. Periksa koneksi, lalu coba lagi.",
+    "groupName": "Nama grup, mis. Keluarga",
+    "createGroup": "Buat grup",
+    "inviteCode": "Kode undangan",
+    "joinGroup": "Gabung"
   }
 }

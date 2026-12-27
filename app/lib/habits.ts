@@ -17,6 +17,16 @@ export interface Habit {
   since?: string
   // tasks: 0 = Sunday .. 6 = Saturday (WIB)
   weekdays?: number[]
+  // shared: the group it belongs to; ownerId is the user who made it (missing = this phone's own)
+  groupId?: string
+  ownerId?: string
+}
+
+export interface HabitGroup {
+  id: string
+  name: string
+  inviteCode: string
+  createdByMe: boolean
 }
 
 // dateKey -> habit id -> value. A check or task is 1 when done; a count is the amount so far.
@@ -25,6 +35,7 @@ export type HabitLogs = Record<string, Record<string, number>>
 export interface HabitStore {
   habits: Habit[]
   logs: HabitLogs
+  groups?: HabitGroup[]
 }
 
 const KEY = "qadha:habits:v1"
@@ -34,7 +45,7 @@ function read(): HabitStore {
     const raw = localStorage.getItem(KEY)
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<HabitStore>
-      return { habits: parsed.habits ?? [], logs: parsed.logs ?? {} }
+      return { habits: parsed.habits ?? [], logs: parsed.logs ?? {}, groups: parsed.groups ?? [] }
     }
   } catch {
     // corrupt or unavailable storage: start empty rather than crash the page
@@ -130,6 +141,7 @@ export interface NewHabit {
   kind: HabitKind
   target?: number
   weekdays?: number[]
+  groupId?: string
 }
 
 export function addHabit(input: NewHabit, today = wibDateKey()): Habit {
@@ -140,6 +152,7 @@ export function addHabit(input: NewHabit, today = wibDateKey()): Habit {
     ...(input.kind === "count" ? { target: Math.max(1, Math.floor(input.target ?? 1)) } : {}),
     ...(input.kind === "quit" ? { since: today } : {}),
     ...(input.kind === "tasks" ? { weekdays: [...new Set(input.weekdays ?? [])].sort() } : {}),
+    ...(input.groupId ? { groupId: input.groupId } : {}),
   }
   commit({ ...store(), habits: [...store().habits, habit] })
   return habit

@@ -17,11 +17,14 @@ import {
   useHabitStore,
   valueOn,
   type Habit,
+  type HabitGroup,
   type HabitKind,
   type HabitStore,
 } from "~/lib/habits"
 import { locale, t } from "~/lib/i18n"
-import { syncHabits } from "~/lib/habit-sync"
+import { createGroup, joinGroup, syncHabits } from "~/lib/habit-sync"
+import { readStoredSession } from "~/lib/supabase"
+import { toast } from "solid-sonner"
 import { wibDateKey } from "~/lib/wib"
 import { cn } from "~/lib/utils"
 
@@ -75,12 +78,17 @@ function Progress(props: { habit: Habit; store: HabitStore; today: string }) {
   )
 }
 
-function HabitCard(props: { habit: Habit; store: HabitStore; today: string }) {
+function HabitCard(props: { habit: Habit; store: HabitStore; today: string; me?: string }) {
+  const mine = () => (props.habit.ownerId ?? props.me) === props.me
+  const group = () => props.store.groups?.find((g) => g.id === props.habit.groupId)
   return (
     <Card class="space-y-3 p-4">
       <div class="flex items-start justify-between gap-3">
         <div class="min-w-0">
-          <p class="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{t(`habits.kind.${props.habit.kind}`)}</p>
+          <p class="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+            {t(`habits.kind.${props.habit.kind}`)}
+            <Show when={group()}>{(g) => <span> · {g().name}</span>}</Show>
+          </p>
           <h2 class="text-lg font-bold break-words">{props.habit.name}</h2>
           <Show when={props.habit.kind === "tasks"}>
             <p class="text-sm text-muted-foreground">
@@ -88,14 +96,16 @@ function HabitCard(props: { habit: Habit; store: HabitStore; today: string }) {
             </p>
           </Show>
         </div>
-        <button
-          type="button"
-          aria-label={t("habits.remove")}
-          onClick={() => removeHabit(props.habit.id)}
-          class="-mr-2 grid size-11 shrink-0 place-items-center rounded-lg outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-        >
-          <Trash2 class="size-5" />
-        </button>
+        <Show when={mine()}>
+          <button
+            type="button"
+            aria-label={t("habits.remove")}
+            onClick={() => removeHabit(props.habit.id)}
+            class="-mr-2 grid size-11 shrink-0 place-items-center rounded-lg outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          >
+            <Trash2 class="size-5" />
+          </button>
+        </Show>
       </div>
       <Progress habit={props.habit} store={props.store} today={props.today} />
       <Show when={props.habit.kind === "quit"}>
@@ -108,11 +118,12 @@ function HabitCard(props: { habit: Habit; store: HabitStore; today: string }) {
   )
 }
 
-function NewHabit(props: { onDone: () => void }) {
+function NewHabit(props: { onDone: () => void; groups: HabitGroup[] }) {
   const [kind, setKind] = createSignal<HabitKind | undefined>()
   const [name, setName] = createSignal("")
   const [target, setTarget] = createSignal("1")
   const [days, setDays] = createSignal<number[]>([])
+  const [groupId, setGroupId] = createSignal("")
 
   const canSave = () => name().trim().length > 0 && (kind() !== "tasks" || days().length > 0)
 
@@ -124,6 +135,7 @@ function NewHabit(props: { onDone: () => void }) {
       kind: k,
       target: Number(target()) || 1,
       weekdays: days(),
+      groupId: groupId() || undefined,
     })
     props.onDone()
   }
@@ -188,6 +200,21 @@ function NewHabit(props: { onDone: () => void }) {
                 )}
               </Field>
             </Show>
+            <Show when={props.groups.length > 0}>
+              <Field label={t("habits.shareWith")}>
+                {(id) => (
+                  <select
+                    id={id}
+                    value={groupId()}
+                    onChange={(e) => setGroupId(e.currentTarget.value)}
+                    class="h-11 w-full rounded-lg border border-soft-edge bg-background px-3"
+                  >
+                    <option value="">{t("habits.onlyMe")}</option>
+                    <For each={props.groups}>{(g) => <option value={g.id}>{g.name}</option>}</For>
+                  </select>
+                )}
+              </Field>
+            </Show>
             <Show when={current() === "tasks"}>
               <fieldset class="space-y-2">
                 <legend class="mb-2 text-sm font-semibold">{t("habits.days")}</legend>
@@ -218,10 +245,73 @@ function NewHabit(props: { onDone: () => void }) {
   )
 }
 
+function Groups(props: { groups: HabitGroup[] }) {
+  const [name, setName] = createSignal("")
+  const [code, setCode] = createSignal("")
+  const [busy, setBusy] = createSignal(false)
+
+  const run = async (action: () => Promise<void>, done: () => void) => {
+    setBusy(true)
+    try {
+      await action()
+      done()
+    } catch {
+      toast.error(t("habits.groupFailed"))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Card class="space-y-4 p-4">
+      <h2 class="text-lg font-bold">{t("habits.groups")}</h2>
+      <Show when={props.groups.length > 0} fallback={<p class="text-sm text-muted-foreground">{t("habits.noGroups")}</p>}>
+        <ul class="space-y-2">
+          <For each={props.groups}>
+            {(g) => (
+              <li class="flex items-center justify-between gap-3">
+                <span class="font-semibold">{g.name}</span>
+                <span class="font-mono text-sm tracking-wider">{g.inviteCode}</span>
+              </li>
+            )}
+          </For>
+        </ul>
+      </Show>
+      <form
+        class="flex gap-2"
+        onSubmit={(event) => {
+          event.preventDefault()
+          if (!name().trim()) return
+          void run(() => createGroup(name()), () => setName(""))
+        }}
+      >
+        <Input aria-label={t("habits.groupName")} placeholder={t("habits.groupName")} value={name()} onInput={(e) => setName(e.currentTarget.value)} />
+        <Button type="submit" variant="outline" disabled={busy() || !name().trim()}>
+          {t("habits.createGroup")}
+        </Button>
+      </form>
+      <form
+        class="flex gap-2"
+        onSubmit={(event) => {
+          event.preventDefault()
+          if (!code().trim()) return
+          void run(() => joinGroup(code()), () => setCode(""))
+        }}
+      >
+        <Input aria-label={t("habits.inviteCode")} placeholder={t("habits.inviteCode")} value={code()} onInput={(e) => setCode(e.currentTarget.value)} />
+        <Button type="submit" variant="outline" disabled={busy() || !code().trim()}>
+          {t("habits.joinGroup")}
+        </Button>
+      </form>
+    </Card>
+  )
+}
+
 export default function Habits() {
   const store = useHabitStore()
   const [adding, setAdding] = createSignal(false)
   const today = wibDateKey()
+  const me = readStoredSession()?.user.id
   onSettled(() => {
     syncHabits().catch(() => {
       // offline or Supabase paused: the phone's copy stays in use and the next visit tries again
@@ -234,13 +324,15 @@ export default function Habits() {
 
       <Show when={store().habits.length > 0} fallback={<p class="text-muted-foreground">{t("habits.empty")}</p>}>
         <div class="space-y-3">
-          <For each={store().habits}>{(habit) => <HabitCard habit={habit} store={store()} today={today} />}</For>
+          <For each={store().habits}>{(habit) => <HabitCard habit={habit} store={store()} today={today} me={me} />}</For>
         </div>
       </Show>
 
       <Show when={adding()} fallback={<Button class="w-full" onClick={() => setAdding(true)}><Plus />{t("habits.add")}</Button>}>
-        <NewHabit onDone={() => setAdding(false)} />
+        <NewHabit onDone={() => setAdding(false)} groups={store().groups ?? []} />
       </Show>
+
+      <Groups groups={store().groups ?? []} />
     </Page>
   )
 }
