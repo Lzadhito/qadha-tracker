@@ -13,7 +13,7 @@ export default defineConfig({
       // "prompt": a new worker waits until the user taps Reload, so a deploy never
       // swaps the app out from under someone mid-log.
       registerType: "prompt",
-      // app/main.tsx registers the worker, after first paint.
+      // app/lib/app-update.ts registers the worker, after first paint.
       injectRegister: false,
       manifest: {
         id: "/",
