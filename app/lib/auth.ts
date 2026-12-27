@@ -10,17 +10,6 @@ export async function getSession() {
   return session
 }
 
-export async function signInWithMagicLink(email: string) {
-  const supabase = await getSupabase()
-  const { error } = await supabase.auth.signInWithOtp({
-    email,
-    options: {
-      emailRedirectTo: `${window.location.origin}/auth/callback`,
-    },
-  })
-  return { error }
-}
-
 export async function signInWithGoogle() {
   const supabase = await getSupabase()
   const { error, data } = await supabase.auth.signInWithOAuth({

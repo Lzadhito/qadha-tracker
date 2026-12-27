@@ -105,7 +105,6 @@ export class SupabaseStub {
       const path = url.pathname.slice("/auth/v1/".length)
       if (path === "token") return reply(200, SESSION)
       if (path === "user") return reply(200, USER)
-      if (path === "otp") return reply(200, {})
       if (path === "logout") return reply(204)
       return reply(404, { message: path })
     }

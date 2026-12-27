@@ -37,14 +37,14 @@ export default function Callback() {
       const code = new URL(window.location.href).searchParams.get("code")
 
       if (code) {
-        // PKCE flow (Google OAuth)
+        // PKCE flow
         supabase.auth
           .exchangeCodeForSession(code)
           .then(({ data, error }) => finish(error ? undefined : data.user?.id))
         return
       }
 
-      // Hash-based magic link: supabase-js sets the session from the URL hash and fires SIGNED_IN.
+      // Implicit flow (the default, used by Google sign-in): supabase-js sets the session from the URL hash and fires SIGNED_IN.
       const { data } = supabase.auth.onAuthStateChange((event, session) => {
         if (event !== "SIGNED_IN" || !session?.user) return
         cleanup()

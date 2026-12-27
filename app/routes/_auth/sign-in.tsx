@@ -1,8 +1,7 @@
 import { createSignal, Show } from "solid-js"
 import { AuthScreen } from "~/components/auth/AuthScreen"
 import { Button } from "~/components/ui/button"
-import { Field, Input } from "~/components/ui/field"
-import { signInWithGoogle, signInWithMagicLink } from "~/lib/auth"
+import { signInWithGoogle } from "~/lib/auth"
 import { t } from "~/lib/i18n"
 
 function GoogleLogo() {
@@ -29,100 +28,44 @@ function GoogleLogo() {
 }
 
 export default function SignIn() {
-  const [email, setEmail] = createSignal("")
   const [loading, setLoading] = createSignal(false)
-  const [sent, setSent] = createSignal(false)
   const [failed, setFailed] = createSignal(false)
 
-  const run = async (signIn: () => Promise<{ error: unknown }>) => {
+  const signIn = async () => {
     setLoading(true)
     setFailed(false)
     try {
-      const { error } = await signIn()
+      const { error } = await signInWithGoogle()
       if (error) throw error
-      return true
     } catch (error) {
       console.error(error)
       setFailed(true)
-      return false
     } finally {
       setLoading(false)
     }
   }
 
-  const sendLink = async () => {
-    if (await run(() => signInWithMagicLink(email()))) setSent(true)
-  }
-
   return (
     <AuthScreen>
-      <Show
-        when={!sent()}
-        fallback={
-          <div class="space-y-5 text-center">
-            <div role="status">
-              <h2 class="text-2xl font-bold tracking-tight">
-                {t("auth.checkEmail")}
-              </h2>
-              <p class="mt-1.5">{t("auth.linkSentTo")}</p>
-              <p class="font-semibold break-words">{email()}</p>
-            </div>
-            <Button variant="outline" onClick={() => setSent(false)}>
-              {t("auth.otherEmail")}
-            </Button>
-          </div>
-        }
-      >
-        <div class="space-y-5">
-          <Button
-            variant="outline"
-            onClick={() => run(signInWithGoogle)}
-            disabled={loading()}
-            class="w-full"
-          >
-            <GoogleLogo />
-            {t("auth.continueGoogle")}
-          </Button>
-          <div class="flex items-center gap-3 text-sm text-muted-foreground">
-            <span class="h-px flex-1 bg-border" />
-            {t("common.or")}
-            <span class="h-px flex-1 bg-border" />
-          </div>
-          <form
-            class="space-y-4"
-            onSubmit={(e) => {
-              e.preventDefault()
-              sendLink()
-            }}
-          >
-            <Field label={t("auth.email")}>
-              {(id) => (
-                <Input
-                  id={id}
-                  type="email"
-                  autocomplete="email"
-                  required
-                  placeholder={t("auth.emailPlaceholder")}
-                  value={email()}
-                  onInput={(e) => setEmail(e.currentTarget.value)}
-                  disabled={loading()}
-                />
-              )}
-            </Field>
-            <Button type="submit" disabled={loading()} class="w-full">
-              {loading() ? t("common.loading") : t("auth.sendMagicLink")}
-            </Button>
-          </form>
-          <Show when={failed()}>
-            <p role="alert" class="text-sm text-destructive">
-              {t("auth.failed")}
-            </p>
-          </Show>
-          <p class="text-center text-sm text-balance text-muted-foreground">
-            {t("auth.privacy")}
+      <div class="space-y-5">
+        <Button
+          variant="outline"
+          onClick={signIn}
+          disabled={loading()}
+          class="w-full"
+        >
+          <GoogleLogo />
+          {t("auth.continueGoogle")}
+        </Button>
+        <Show when={failed()}>
+          <p role="alert" class="text-sm text-destructive">
+            {t("auth.failed")}
           </p>
-        </div>
-      </Show>
+        </Show>
+        <p class="text-center text-sm text-balance text-muted-foreground">
+          {t("auth.privacy")}
+        </p>
+      </div>
     </AuthScreen>
   )
 }

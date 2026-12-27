@@ -56,7 +56,7 @@ Qadha Tracker — Tech Plan (PRD → Implementation Sequence)
     - NOTE: Client ID + Secret DO NOT go in .env or repo. Pass them to Supabase dashboard (next step).
       Supabase handles OAuth server-side; client never sees secret.
  3. Supabase Auth config (dashboard)
-    - Authentication → Providers → enable Email (magic link only, disable password). Customize email template later.
+    - Authentication → Providers → disable Email (Google is the only sign-in).
     - Authentication → Providers → enable Google, paste OAuth client ID + secret.
     - Authentication → URL Configuration → Site URL = `http://localhost:5173` for dev. Add additional redirect URLs:
       `http://localhost:5173/auth/callback`, prod domain `/auth/callback` (add after Netlify deploy).
@@ -171,7 +171,7 @@ Qadha Tracker — Tech Plan (PRD → Implementation Sequence)
  Files:
 
 - app/lib/supabase.ts — createClient<Database>(url, anonKey) singleton
-- app/lib/auth.ts — getSession(), signInWithMagicLink(email), signInWithGoogle(), signOut()
+- app/lib/auth.ts — getSession(), signInWithGoogle(), signOut()
 - app/hooks/use-session.ts — TanStack Query hook subscribing to onAuthStateChange
 - app/routes/auth/sign-in.tsx, sign-up.tsx, callback.tsx
 - app/routes/auth/layout.tsx — minimal, no nav
@@ -179,7 +179,7 @@ Qadha Tracker — Tech Plan (PRD → Implementation Sequence)
  Auth callback flow (PRD §13): /auth/callback → supabase.auth.exchangeCodeForSession → check profiles row exists → if
   not, insert defaults → redirect /onboarding/basics (or / if onboarded_at).
 
- Configure in Supabase dashboard: magic link template, Google OAuth provider, redirect URLs
+ Configure in Supabase dashboard: Google OAuth provider, redirect URLs
  (<http://localhost:5173/auth/callback>, prod URL).
 
  ---
@@ -210,7 +210,7 @@ Qadha Tracker — Tech Plan (PRD → Implementation Sequence)
  | sheet | log overflow (quantity picker), mobile menus |
  | dialog | specific-day fasting date picker, generic modals |
  | alert-dialog | destructive confirms (delete entry, delete account, regen baseline) |
- | input | birth year, display name, custom days, email (sign-in) |
+ | input | birth year, display name, custom days |
  | label | all form fields (a11y) |
  | radio-group | gender, baligh branch, fasting pattern presets |
  | slider | inconsistent missed_pct (1–99%) in prayer phases |
@@ -398,7 +398,7 @@ Qadha Tracker — Tech Plan (PRD → Implementation Sequence)
 
  Onboarding e2e:
 
- 1. Sign up → magic link → callback creates profile.
+ 1. Sign in with Google → callback creates profile.
  2. Walk wizard, confirm review numbers match calculations.ts.
  3. Verify ledger has baseline rows; prayer_remaining view sums correctly.
 

@@ -2,37 +2,32 @@ import { readFile } from "node:fs/promises"
 import { expect, SESSION_KEY, test } from "./app"
 import { SESSION, UID } from "./supabase-stub"
 
-const hash = `#access_token=${SESSION.access_token}&refresh_token=refresh&expires_in=3600&expires_at=${SESSION.expires_at}&token_type=bearer&type=magiclink`
+const hash = `#access_token=${SESSION.access_token}&refresh_token=refresh&expires_in=3600&expires_at=${SESSION.expires_at}&token_type=bearer`
 
 test.describe("signed out", () => {
   test.use({ signedIn: false })
 
-  test("protected pages lead to sign-in, which sends a magic link", async ({ app, page, supabase }) => {
+  test("protected pages lead to sign-in, which goes to Google", async ({ app, page }) => {
     for (const path of ["/", "/log", "/history", "/settings/data", "/onboarding/basics", "/auth/sign-up"]) {
       await page.goto(path)
       await expect(page).toHaveURL(/\/auth\/sign-in$/)
     }
-    const send = app.button("auth.sendMagicLink")
-    // Without an email the browser asks for one and nothing is sent.
-    await send.click()
-    await expect(page.getByLabel(app.t("auth.email"))).toBeFocused()
-    expect(supabase.calls).not.toContain("POST /auth/v1/otp")
-    await page.getByLabel(app.t("auth.email")).fill("test@example.com")
-    await send.click()
-    await expect(page.getByText(app.t("auth.checkEmail"))).toBeVisible()
-    await expect(page.getByText("test@example.com")).toBeVisible()
-    expect(supabase.calls).toContain("POST /auth/v1/otp")
-    await app.button("auth.otherEmail").click()
-    await expect(page.getByLabel(app.t("auth.email"))).toHaveValue("test@example.com")
+    // Google is the only way in.
+    await expect(page.getByRole("textbox")).toHaveCount(0)
+    const authorize = page.waitForRequest("**/auth/v1/authorize?*")
+    await app.button("auth.continueGoogle").click()
+    const params = new URL((await authorize).url()).searchParams
+    expect(params.get("provider")).toBe("google")
+    expect(params.get("redirect_to")).toMatch(/\/auth\/callback$/)
   })
 
-  test("a magic link signs in a returning user", async ({ app, page, supabase, lang }) => {
+  test("a Google sign-in lets in a returning user", async ({ app, page, supabase, lang }) => {
     supabase.tables.profiles.push({ user_id: UID, locale: lang, onboarded_at: "2026-01-01T00:00:00Z" })
     await page.goto(`/auth/callback${hash}`)
     await expect(app.homeTitle()).toBeVisible()
   })
 
-  test("a magic link takes a new user to onboarding", async ({ app, page, supabase }) => {
+  test("a Google sign-in takes a new user to onboarding", async ({ app, page, supabase }) => {
     await page.goto(`/auth/callback${hash}`)
     await expect(app.heading("onboarding.basics.title")).toBeVisible()
     expect(supabase.tables.profiles).toHaveLength(1)
