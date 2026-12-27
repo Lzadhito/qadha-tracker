@@ -263,6 +263,7 @@
     "empty": "Which habit do you want to keep?",
     "emptyHint": "Start with one small thing.",
     "add": "Add habit",
+    "edit": "Edit habit",
     "name": "Habit name",
     "namePlaceholder": "Write anything",
     "howToTrack": "How do you want to track it?",

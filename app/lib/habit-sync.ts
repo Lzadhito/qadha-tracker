@@ -5,6 +5,7 @@ import {
   applyServerHabits,
   claimHabits,
   currentHabits,
+  habitOn,
   onHabitsChanged,
   settlePending,
   valueOn,
@@ -35,7 +36,7 @@ interface HabitRow {
   weekdays: number[]
   user_id: string
   group_id: string | null
-  details: Pick<Habit, "unit" | "items" | "chores" | "who" | "each">
+  details: Pick<Habit, "unit" | "items" | "bits" | "chores" | "who" | "each" | "past">
 }
 
 interface GroupRow {
@@ -75,6 +76,16 @@ function toLogs(rows: LogRow[]): HabitLogs {
   return logs
 }
 
+// Whether a habit was done by each member themselves on a day, and so has a value per member. An
+// edit can switch this, and the days before it stay where they were written.
+function eachOn(habits: Habit[]) {
+  const byId = new Map(habits.map((h) => [h.id, h]))
+  return (id: string, day: string) => {
+    const habit = byId.get(id)
+    return !!habit && !!habitOn(habit, day).each
+  }
+}
+
 export function fromRows({ habits, logs, memberLogs = [], groups = [], members = [] }: Rows, uid = ""): HabitStore {
   const out: HabitStore = { habits: [], logs: {}, groups: [], others: {} }
   for (const h of habits) {
@@ -90,8 +101,11 @@ export function fromRows({ habits, logs, memberLogs = [], groups = [], members =
       ...h.details,
     })
   }
-  const each = new Set(habits.filter((h) => h.details.each).map((h) => h.id))
-  out.logs = toLogs([...logs.filter((l) => !each.has(l.habit_id)), ...memberLogs.filter((l) => l.user_id === uid)])
+  const isEach = eachOn(out.habits)
+  out.logs = toLogs([
+    ...logs.filter((l) => !isEach(l.habit_id, l.day)),
+    ...memberLogs.filter((l) => l.user_id === uid && isEach(l.habit_id, l.day)),
+  ])
   for (const id of new Set(memberLogs.map((l) => l.user_id))) {
     if (id !== uid) out.others![id] = toLogs(memberLogs.filter((l) => l.user_id === id))
   }
@@ -273,13 +287,15 @@ async function sendPending(supabase: SupabaseClient, uid: string): Promise<void>
     return h && habitRow(h, uid)
   }, (rows) => supabase.from("habits").upsert(rows).abortSignal(timeout()))
 
-  // A habit each member does themselves has a value per member, the others one for everyone.
-  const each = new Set(s.habits.filter((h) => h.each).map((h) => h.id))
+  const each = eachOn(s.habits)
   const logRow = (key: string) => {
     const [, day, habit_id] = key.split(":")
     return { habit_id, user_id: uid, day, value: valueOn(s, day, habit_id) }
   }
-  const isEach = ([key]: [string, string]) => each.has(key.split(":")[2])
+  const isEach = ([key]: [string, string]) => {
+    const [, day, id] = key.split(":")
+    return each(id, day)
+  }
   await sendRows(of("log").filter((entry) => !isEach(entry)), logRow, (rows) =>
     supabase.from("habit_logs").upsert(rows, { onConflict: "habit_id,day" }).abortSignal(timeout())
   )
@@ -306,7 +322,7 @@ function habitRow(h: Habit, uid: string) {
     since: h.since ?? null,
     weekdays: h.weekdays ?? [],
     group_id: h.groupId ?? null,
-    details: { unit: h.unit, items: h.items, chores: h.chores, who: h.who, each: h.each },
+    details: { unit: h.unit, items: h.items, bits: h.bits, chores: h.chores, who: h.who, each: h.each, past: h.past },
   }
 }
 

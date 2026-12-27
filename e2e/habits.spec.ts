@@ -262,3 +262,82 @@ test("a group's chores show who does them, and only today's can be ticked", asyn
   await app.button("habits.invite").click()
   await expect(page.getByText("ABCD1234")).toBeVisible()
 })
+
+async function openEdit(app: App, page: Page, name: string) {
+  await page.getByRole("button", { name, exact: true }).click()
+  await page.getByRole("link", { name: app.t("habits.edit") }).click()
+  await expect(page.getByRole("heading", { name: app.t("habits.edit"), level: 1 })).toBeVisible()
+  await expect(page.getByRole("textbox", { name: app.t("habits.name") })).toHaveValue(name)
+}
+
+test("edits a count's name, target and unit, and keeps the streak", async ({ app, page, supabase }) => {
+  supabase.tables.habits.push(habit("h1", "Read", { kind: "count", target: 2, details: { unit: "pages" } }))
+  supabase.tables.habit_logs.push({ habit_id: "h1", user_id: UID, day: "2026-03-11", value: 2 })
+  await page.goto("/habits")
+  await openEdit(app, page, "Read")
+
+  const name = page.getByRole("textbox", { name: app.t("habits.name") })
+  await name.fill("")
+  await expect(app.button("habits.save")).toBeDisabled()
+  await name.fill("Read a book")
+  await page.getByLabel(app.t("habits.target"), { exact: true }).fill("5")
+  await app.button("habits.save").click()
+
+  await expect(page.getByText(app.t("habits.of", { target: 5, unit: "pages" }))).toBeVisible()
+  await expect.poll(() => supabase.tables.habits).toMatchObject([
+    { id: "h1", name: "Read a book", target: 5, details: { unit: "pages", past: [{ until: TODAY, target: 2 }] } },
+  ])
+  await page.getByRole("button", { name: "Read a book", exact: true }).click()
+  await expect(page.getByText(app.t("habits.streak", { count: 1 }))).toBeVisible()
+})
+
+test("edits a checklist's items without moving the marks", async ({ app, page, supabase }) => {
+  supabase.tables.habits.push(habit("h1", "Dhikr", { details: { items: ["One", "Two", "Three"] } }))
+  supabase.tables.habit_logs.push({ habit_id: "h1", user_id: UID, day: TODAY, value: 0b110 })
+  await page.goto("/habits")
+  await openEdit(app, page, "Dhikr")
+  await app.button("habits.removeItem", { name: "One" }).click()
+  await page.getByLabel(app.t("habits.itemN", { n: 1 }), { exact: true }).fill("Second")
+  await page.getByRole("button", { name: app.t("habits.addItem") }).click()
+  await page.getByLabel(app.t("habits.itemN", { n: 3 }), { exact: true }).fill("Four")
+  await app.button("habits.save").click()
+
+  const item = (name: string) => page.getByRole("button", { name, exact: true })
+  await expect(item("Second")).toHaveAttribute("aria-pressed", "true")
+  await expect(item("Three")).toHaveAttribute("aria-pressed", "true")
+  await expect(item("Four")).toHaveAttribute("aria-pressed", "false")
+  await expect.poll(() => supabase.tables.habits).toMatchObject([{ details: { items: ["Second", "Three", "Four"], bits: [1, 2, 3] } }])
+
+  await page.reload()
+  await expect(item("Three")).toHaveAttribute("aria-pressed", "true")
+  await expect(item("Four")).toHaveAttribute("aria-pressed", "false")
+})
+
+test("shares an existing habit with a group and keeps today's mark", async ({ app, page, supabase }) => {
+  supabase.tables.habit_groups.push(group)
+  supabase.tables.habit_group_members.push({ group_id: "g1", user_id: "spouse", name: "Aisyah" }, { group_id: "g1", user_id: UID, name: "Dito" })
+  supabase.tables.habits.push(habit("h1", "Read"))
+  supabase.tables.habit_logs.push(...["2026-03-11", TODAY].map((day) => ({ habit_id: "h1", user_id: UID, day, value: 1 })))
+  await page.goto("/habits")
+  await openEdit(app, page, "Read")
+  await page.getByRole("button", { name: app.t("habits.withWhom") }).click()
+  await page.getByRole("button", { name: "Family" }).click()
+  await app.button("habits.save").click()
+
+  await expect.poll(() => supabase.tables.habit_member_logs).toMatchObject([{ habit_id: "h1", user_id: UID, day: TODAY, value: 1 }])
+  expect(supabase.tables.habits).toMatchObject([{ group_id: "g1", details: { each: true } }])
+  await page.reload()
+  await expect(box(page, "Read")).toBeChecked()
+  await page.getByRole("button", { name: "Read", exact: true }).click()
+  await expect(page.getByText(app.t("habits.streak", { count: 2 }))).toBeVisible()
+})
+
+test("only the member who made a shared habit can edit it", async ({ app, page, supabase }) => {
+  supabase.tables.habits.push(habit("s1", "Theirs", { user_id: "spouse", group_id: "g1" }))
+  await page.goto("/habits")
+  await page.getByRole("button", { name: "Theirs", exact: true }).click()
+  await expect(page.getByRole("dialog")).toBeVisible()
+  await expect(page.getByRole("link", { name: app.t("habits.edit") })).toHaveCount(0)
+  await page.goto("/habits/s1/edit")
+  await expect(page.getByRole("textbox")).toHaveCount(0)
+})

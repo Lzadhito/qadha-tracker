@@ -33,7 +33,7 @@ function AppLayout(props: RouteSectionProps) {
   const navigate = useNavigate()
   const location = useLocation()
   // Forms with their own button at the bottom
-  const fullScreen = () => /^\/habits\/(new|[^/]+\/schedule)$/.test(location.pathname)
+  const fullScreen = () => /^\/habits\/(new|[^/]+\/(edit|schedule))$/.test(location.pathname)
 
   // The guard lets a stored-but-expired session through without waiting for the refresh; if the
   // refresh really ends the session, bounce to sign-in. Supabase being unreachable also reports
@@ -102,6 +102,7 @@ export const Router = createRouter({
         { path: "/log", component: Log },
         { path: "/habits", component: lazy(() => import("~/routes/_app/habits/index")) },
         { path: "/habits/new", component: lazy(() => import("~/routes/_app/habits/new")) },
+        { path: "/habits/:habitId/edit", component: lazy(() => import("~/routes/_app/habits/edit")) },
         { path: "/habits/:habitId/schedule", component: lazy(() => import("~/routes/_app/habits/schedule")) },
         { path: "/habits/group/:groupId", component: lazy(() => import("~/routes/_app/habits/group")) },
         { path: "/history", component: lazy(() => import("~/routes/_app/history/index")) },
