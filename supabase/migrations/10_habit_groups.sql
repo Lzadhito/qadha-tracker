@@ -1,6 +1,6 @@
 -- Shared habits: a group (family, spouse) can share some habits. Anyone in the group can mark a
 -- shared habit done for a day (one value per habit per day, shared by the group); only the habit's
--- owner can edit or remove it. Needs 09_habits.sql first. Not applied to any database yet.
+-- owner can edit or remove it. Needs 09_habits.sql first.
 
 CREATE TABLE IF NOT EXISTS "habit_groups" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -17,7 +17,9 @@ CREATE TABLE IF NOT EXISTS "habit_group_members" (
 	PRIMARY KEY ("group_id", "user_id")
 );
 
-ALTER TABLE "habits" ADD COLUMN IF NOT EXISTS "group_id" uuid REFERENCES "habit_groups"("id") ON DELETE CASCADE;
+-- Losing the group (deleted, or its creator deleted their account) makes a habit private again; it
+-- must not delete another member's habit and history.
+ALTER TABLE "habits" ADD COLUMN IF NOT EXISTS "group_id" uuid REFERENCES "habit_groups"("id") ON DELETE SET NULL;
 
 -- Security-definer helpers, so policies on the membership table do not refer to themselves.
 CREATE OR REPLACE FUNCTION public.is_habit_group_member(gid uuid) RETURNS boolean
