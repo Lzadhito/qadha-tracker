@@ -48,13 +48,26 @@ export function useHabitStore() {
   return store
 }
 
-function commit(next: HabitStore) {
+let onChange: (() => void) | undefined
+
+// One listener (the sync). Called after every change, not for the first load.
+export function onHabitsChanged(fn: () => void) {
+  onChange = fn
+}
+
+// Replaces everything, used when the server copy is loaded.
+export function replaceHabits(next: HabitStore) {
+  commit(next, false)
+}
+
+function commit(next: HabitStore, notify = true) {
   setStore(next)
   try {
     localStorage.setItem(KEY, JSON.stringify(next))
   } catch {
     // quota or private mode: the signal still holds the change for this visit
   }
+  if (notify) onChange?.()
 }
 
 // Day arithmetic on yyyy-MM-dd keys, done in UTC so the device timezone does not matter.
