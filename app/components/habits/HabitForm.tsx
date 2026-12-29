@@ -32,6 +32,7 @@ import {
   fullValue,
   HABIT_KINDS,
   itemBits,
+  linkOf,
   MAX_ITEMS,
   MAX_NOTE,
   startingChores,
@@ -69,8 +70,7 @@ const [BLUE, YELLOW, PINK, PEACH, LAVENDER] = TINTS.map((tint) => tint.fill)
 
 const PRESETS: Preset[] = [
   { key: "workout", color: LAVENDER, kind: "check", days: LINKS.workout.weekdays, link: "workout" },
-  { key: "arabic", color: YELLOW, kind: "check", link: "arabic", reflect: true },
-  { key: "sirah", color: PEACH, kind: "check", link: "sirah", reflect: true },
+  { key: "nafahat", color: YELLOW, kind: "check", link: "nafahat", reflect: true },
   { key: "prayer", color: PINK, kind: "check", items: 0 },
   { key: "book", color: YELLOW, kind: "count", target: 10, unit: 1, reflect: true },
   { key: "fast", color: LAVENDER, kind: "check", days: [1, 4] },
@@ -81,6 +81,21 @@ const PRESETS: Preset[] = [
   { key: "sport", color: LAVENDER, kind: "count", target: 20, unit: 0 },
   { key: "water", color: BLUE, kind: "count", target: 8, unit: 3 },
 ]
+
+const habitOf = (preset: Preset) => ({
+  name: t(`habits.presets.${preset.key}`),
+  kind: preset.kind,
+  target: preset.target ?? 20,
+  unit: unitNames()[preset.unit ?? 0],
+  items: preset.items === undefined ? undefined : itemSets()[preset.items],
+  weekdays: preset.days ?? EVERY_DAY,
+})
+
+// A suggestion as a ready habit, for the welcome screen. Not for chores, which need writing first.
+export function suggestedHabit(key: string) {
+  const preset = PRESETS.find((p) => p.key === key)!
+  return { ...habitOf(preset), color: preset.color }
+}
 
 // A filled-in example of each kind, shown on its card.
 function Sample(props: { kind: HabitKind }) {
@@ -157,7 +172,7 @@ export function HabitForm(props: { habit?: Habit }) {
   const [target, setTarget] = createSignal(String(start?.target ?? 20))
   const [unit, setUnit] = createSignal(start ? (start.unit ?? "") : unitNames()[0])
   const [items, setItems] = createSignal<ItemRow[]>(start ? toRows(start.items ?? [], itemBits(start)) : [])
-  const [link, setLink] = createSignal<HabitLink | undefined>(start?.link)
+  const [link, setLink] = createSignal<HabitLink | undefined>(start && linkOf(start))
   const [reflect, setReflect] = createSignal(!!start?.reflect)
   const [days, setDays] = createSignal(start?.weekdays?.length ? start.weekdays : EVERY_DAY)
   const [chores, setChores] = createSignal<Record<number, string>>(start ? startingChores(start) : {})

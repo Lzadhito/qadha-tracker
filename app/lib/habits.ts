@@ -7,8 +7,16 @@ import { wibDateKey } from "~/lib/wib"
 export const HABIT_KINDS = ["check", "count", "quit", "tasks"] as const
 export type HabitKind = (typeof HABIT_KINDS)[number]
 
-// What another app can fill in: workouts in Side Quest, Arabic words and sirah in Nafahat.
-export type HabitLink = "workout" | "arabic" | "sirah"
+// What another app fills in: workouts in Side Quest, vocabulary and sirah in Nafahat.
+export type HabitLink = "workout" | "nafahat"
+// Nafahat had a habit for each at first. joinLearning() turns those into the one there is now.
+type OldLink = "arabic" | "sirah"
+const isOldLink = (link: Habit["link"]): link is OldLink => link === "arabic" || link === "sirah"
+const OLD_LEARNING_NAMES = ["Learn Arabic", "Learn sirah", "Belajar bahasa Arab", "Belajar sirah"]
+
+export function linkOf(habit: Pick<Habit, "link">): HabitLink | undefined {
+  return isOldLink(habit.link) ? "nafahat" : habit.link
+}
 
 export interface Habit {
   id: string
@@ -23,8 +31,8 @@ export interface Habit {
   // The bit of each item, once a list was edited; missing = the item's place in the list. An item
   // keeps its bit when others are removed, so a day's marks stay with the right items.
   bits?: number[]
-  // check without items: the activity in another app that marks the day (see habit-links.ts)
-  link?: HabitLink
+  // check without items: the app that marks the days, which cannot be done by hand (see habit-links.ts)
+  link?: HabitLink | OldLink
   // check and count: ask what was learned once the day is done
   reflect?: boolean
   // quit: dateKey the streak started (WIB)
@@ -37,6 +45,8 @@ export interface Habit {
   // shared: the group it belongs to; ownerId is the user who made it (missing = this phone's own)
   groupId?: string
   ownerId?: string
+  // The day it was made (WIB), from the server; missing until it first syncs
+  createdOn?: string
   // shared: true = every member does it themselves; otherwise once is enough for the whole group
   each?: boolean
   // The owner's words to themselves, shown after a month of keeping the habit up; noteSeen once read
@@ -381,7 +391,7 @@ export function earnedNote(s: HabitStore, habit: Habit, today: string): string |
 }
 
 // In `bits`, -1 is an item that has none yet.
-export type NewHabit = Omit<Habit, "id" | "ownerId" | "past">
+export type NewHabit = Omit<Habit, "id" | "ownerId" | "createdOn" | "past">
 
 // Gives new items a bit that is not in `taken`, the ones that already meant something.
 function assignBits(wanted: (number | undefined)[], taken: number[]): number[] {
@@ -458,8 +468,8 @@ export function updateHabit(id: string, change: Partial<NewHabit>, today = wibDa
   const oldBits = itemBits(old)
   // A plain habit's "done" is bit 0, which must not become the first item of a new list.
   const taken = oldBits.length > 0 ? oldBits : [0]
-  const { past = [], ownerId } = old
-  const next: Habit = { id, ...(ownerId ? { ownerId } : {}), ...tidy({ ...old, bits: oldBits, ...change }, today, taken) }
+  const { past = [], ownerId, createdOn } = old
+  const next: Habit = { id, ...(ownerId ? { ownerId } : {}), ...(createdOn ? { createdOn } : {}), ...tidy({ ...old, bits: oldBits, ...change }, today, taken) }
   const rules = rulesOf(old)
   const changed = JSON.stringify(rules) !== JSON.stringify(rulesOf(next))
   // A second edit on the same day replaces rules that no finished day has used.
@@ -501,17 +511,46 @@ export function setReflection(dateKey: string, habitId: string, text: string) {
   commit({ ...s, reflections: { ...s.reflections, [dateKey]: day } }, `reflection:${dateKey}:${habitId}`)
 }
 
-// Marks days another app reports as done, days off included. A day that already has a value here
-// keeps it, also when it was unticked by hand.
+// Marks days another app reports as done, days off included.
 export function fillDays(habitId: string, days: string[]) {
   const s = current
   const habit = s.habits.find((h) => h.id === habitId)
   if (!habit) return
-  const open = days.filter((day) => s.logs[day]?.[habitId] === undefined)
+  const open = days.filter((day) => !isDone(habit, valueOn(s, day, habitId)))
   if (open.length === 0) return
   const logs = { ...s.logs }
   for (const day of open) logs[day] = { ...logs[day], [habitId]: fullValue(habit) }
   commit({ ...s, logs }, ...open.map((day) => `log:${day}:${habitId}`))
+}
+
+// Makes one habit called `name` of this user's own Arabic and sirah habits, done on every day that
+// either was. One shared with a group stays apart, because its members see it.
+export function joinLearning(uid: string, name: string) {
+  const s = current
+  const old = s.habits.filter((h) => isOldLink(h.link) && (h.ownerId ?? uid) === uid)
+  if (old.length === 0) return
+  const [kept, ...rest] = old.filter((h) => !h.groupId)
+  const gone = new Set(rest.map((h) => h.id))
+  const logs = { ...s.logs }
+  const moved: string[] = []
+  for (const day of Object.keys(s.logs)) {
+    if (!kept || valueOn(s, day, kept.id) > 0 || !rest.some((h) => valueOn(s, day, h.id) > 0)) continue
+    logs[day] = { ...logs[day], [kept.id]: 1 }
+    moved.push(`log:${day}:${kept.id}`)
+  }
+  const left = old.filter((h) => !gone.has(h.id))
+  const habits = s.habits
+    .filter((h) => !gone.has(h.id))
+    .map((h): Habit =>
+      left.includes(h) ? { ...h, link: "nafahat", name: OLD_LEARNING_NAMES.includes(h.name) ? name : h.name } : h
+    )
+  const pending = Object.fromEntries(Object.entries(s.pending ?? {}).filter(([key]) => !gone.has(key.split(":").at(-1)!)))
+  commit(
+    { ...s, habits, logs: rest.reduce((all, h) => withoutHabit(all, h.id), logs), pending },
+    ...left.map((h) => `habit:${h.id}`),
+    ...moved,
+    ...rest.map((h) => `gone:${h.id}`)
+  )
 }
 
 // A slip on a quit habit: the count starts again from today, or from `since` to take that back.

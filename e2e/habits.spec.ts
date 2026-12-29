@@ -342,36 +342,37 @@ test("only the member who made a shared habit can edit it", async ({ app, page, 
   await expect(page.getByRole("textbox")).toHaveCount(0)
 })
 
-test("a linked habit ticks itself from the other app, and stays unticked once undone", async ({ app, page, context, supabase }) => {
+test("a linked habit is ticked by the other app only", async ({ app, page, context, supabase }) => {
   const asked: string[] = []
-  supabase.tables.habit_imports.push({ user_id: UID, link: "arabic" })
+  let done = false
+  supabase.tables.habit_imports.push({ user_id: UID, link: "nafahat" })
   await context.route("https://nafahat.lzadhito.com/api/istiqamah**", (route) => {
     const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization" }
     if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers })
     asked.push(route.request().headers().authorization)
-    return route.fulfill({ status: 200, headers, contentType: "application/json", body: JSON.stringify({ arabic: [TODAY], sirah: [] }) })
+    return route.fulfill({ status: 200, headers, contentType: "application/json", body: JSON.stringify({ arabic: [], sirah: done ? [TODAY] : [] }) })
   })
   await page.goto("/habits")
   await page.getByRole("link", { name: app.t("habits.add") }).click()
-  await app.button("habits.presets.arabic").click()
+  await app.button("habits.presets.nafahat").click()
   await app.button("habits.next").click()
   await expect(page.getByText(app.t("habits.linked", { app: "Nafahat" }))).toBeVisible()
   await app.button("habits.save").click()
-  await expect(page.getByRole("link", { name: app.t("habits.openApp", { app: "Nafahat" }) })).toHaveAttribute("href", /nafahat\.lzadhito\.com\/#\/kata/)
+  await expect(page.getByRole("link", { name: app.t("habits.activity.mufradat") })).toHaveAttribute("href", /nafahat\.lzadhito\.com\/#\/kata/)
+  await expect(page.getByRole("link", { name: app.t("habits.activity.sirah") })).toHaveAttribute("href", /nafahat\.lzadhito\.com\/#\/sirah/)
 
-  const name = app.t("habits.presets.arabic")
+  const name = app.t("habits.presets.nafahat")
+  await expect(box(page, name)).toBeDisabled()
+  await box(page, name).click({ force: true })
+  await expect(box(page, name)).not.toBeChecked()
+  await expect.poll(() => supabase.tables.habits).toMatchObject([{ details: { link: "nafahat" } }])
+
+  done = true
   await page.reload()
   await expect(box(page, name)).toBeChecked()
+  await expect(box(page, name)).toBeDisabled()
   expect(asked[0]).toMatch(/^Bearer /)
   await expect.poll(() => supabase.tables.habit_logs).toMatchObject([{ day: TODAY, value: 1 }])
-  expect(supabase.tables.habits).toMatchObject([{ details: { link: "arabic" } }])
-
-  await box(page, name).click()
-  await expect.poll(() => supabase.tables.habit_logs).toMatchObject([{ day: TODAY, value: 0 }])
-  const before = asked.length
-  await page.reload()
-  await expect.poll(() => asked.length).toBeGreaterThan(before)
-  await expect(box(page, name)).not.toBeChecked()
 })
 
 test("the workout habit asks Side Quest", async ({ app, page, context, supabase }) => {
@@ -395,7 +396,7 @@ test("a Side Quest user's past workouts come along on the first visit, and a rem
   })
   const name = app.t("habits.presets.workout")
   await page.goto("/habits")
-  await expect(page.getByText(app.t("habits.broughtIn", { name, app: "Side Quest" }))).toBeVisible()
+  await expect(page.getByText(app.t("habits.broughtIn", { name }))).toBeVisible()
   await expect(box(page, name)).toBeChecked()
   await expect.poll(() => supabase.tables.habit_imports).toMatchObject([{ user_id: UID, link: "workout" }])
   expect(supabase.tables.habits).toMatchObject([{ name, weekdays: [1, 3, 5], details: { link: "workout" } }])
@@ -416,39 +417,26 @@ test("a Side Quest user's past workouts come along on the first visit, and a rem
   expect(supabase.tables.habits).toEqual([])
 })
 
-test("a Nafahat user's Arabic history comes along on the first visit, and sirah once they read a letter", async ({ app, page, context, supabase }) => {
+test("a Nafahat user's words and sirah come along as one habit", async ({ app, page, context, supabase }) => {
   const asked: string[] = []
-  const answer: { arabic: string[]; sirah: string[] } = { arabic: ["2025-03-02", "2026-03-11", TODAY], sirah: [] }
+  const answer: { arabic: string[]; sirah: string[] } = { arabic: ["2025-03-02", "2026-03-11", TODAY], sirah: ["2025-04-01", TODAY] }
   await context.route("https://nafahat.lzadhito.com/api/istiqamah**", (route) => {
     const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization" }
     if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers })
     asked.push(new URL(route.request().url()).search)
     return route.fulfill({ status: 200, headers, contentType: "application/json", body: JSON.stringify(answer) })
   })
-  const [arabic, sirah] = [app.t("habits.presets.arabic"), app.t("habits.presets.sirah")]
-  const daysOf = (link: string) => {
-    const habit = supabase.tables.habits.find((h) => (h.details as { link?: string }).link === link)
-    return supabase.tables.habit_logs.filter((log) => log.habit_id === habit?.id).map((log) => log.day).sort()
-  }
+  const name = app.t("habits.presets.nafahat")
   await page.goto("/habits")
-  await expect(page.getByText(app.t("habits.broughtIn", { name: arabic, app: "Nafahat" }))).toBeVisible()
-  await expect(box(page, arabic)).toBeChecked()
-  await expect(box(page, sirah)).toHaveCount(0)
-  await expect.poll(() => supabase.tables.habit_imports).toMatchObject([{ user_id: UID, link: "arabic" }])
-  expect(daysOf("arabic")).toEqual(answer.arabic)
+  await expect(page.getByText(app.t("habits.broughtIn", { name }))).toBeVisible()
+  await expect(box(page, name)).toBeChecked()
+  await expect.poll(() => supabase.tables.habit_imports).toMatchObject([{ user_id: UID, link: "nafahat" }])
+  expect(supabase.tables.habits).toMatchObject([{ name, details: { link: "nafahat" } }])
+  expect(supabase.tables.habit_logs.map((log) => log.day).sort()).toEqual(["2025-03-02", "2025-04-01", "2026-03-11", TODAY])
+  expect(asked).toEqual([""])
 
-  // A first letter read later brings sirah in; Arabic is not added again.
-  answer.sirah = [TODAY]
   await page.reload()
-  await expect(box(page, sirah)).toBeChecked()
-  await expect.poll(() => supabase.tables.habit_imports.map((row) => row.link)).toEqual(["arabic", "sirah"])
-  expect(daysOf("sirah")).toEqual([TODAY])
-  expect(supabase.tables.habits).toHaveLength(2)
-
-  // Both are in: from now on only recent days are asked for, once for both.
-  asked.length = 0
-  await page.reload()
-  await expect.poll(() => asked).toEqual(["?since=2026-02-26"])
+  await expect.poll(() => asked).toEqual(["", "?since=2026-02-26"])
 })
 
 test("a note to yourself waits until the habit was kept up for a month", async ({ app, page, supabase }) => {

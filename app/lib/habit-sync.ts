@@ -37,6 +37,7 @@ interface HabitRow {
   target: number | null
   since: string | null
   weekdays: number[]
+  created_at?: string
   user_id: string
   group_id: string | null
   details: Pick<Habit, "unit" | "items" | "bits" | "link" | "reflect" | "chores" | "who" | "each" | "note" | "noteSeen" | "past">
@@ -106,6 +107,7 @@ export function fromRows({ habits, logs, memberLogs = [], reflections = [], grou
       name: h.name,
       kind: h.kind,
       ownerId: h.user_id,
+      ...(h.created_at ? { createdOn: wibDateKey(new Date(h.created_at)) } : {}),
       ...(h.group_id ? { groupId: h.group_id } : {}),
       ...(h.target != null ? { target: h.target } : {}),
       ...(h.since != null ? { since: h.since } : {}),
@@ -219,7 +221,7 @@ async function load(supabase: SupabaseClient, uid: string): Promise<HabitStore> 
     allRows<HabitRow>((from, to) =>
       supabase
         .from("habits")
-        .select("id, user_id, name, kind, target, since, weekdays, group_id, details")
+        .select("id, user_id, name, kind, target, since, weekdays, created_at, group_id, details")
         .order("created_at")
         .order("id")
         .range(from, to)
