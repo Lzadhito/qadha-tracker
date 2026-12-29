@@ -7,7 +7,9 @@ import { wibDateKey } from "~/lib/wib"
 // user was active; it finds them by their Google email, so both apps need the same Google account.
 // The first time an app reports days for a link, its habit is added here with the whole history.
 
-const SIDE_QUEST_DAYS = import.meta.env.VITE_SIDE_QUEST_DAYS_URL as string | undefined
+// Empty turns the link off (tests); not set uses the live Side Quest.
+const SIDE_QUEST_DAYS: string =
+  import.meta.env.VITE_SIDE_QUEST_DAYS_URL ?? "https://jlgigigoegsdxcxlkiri.supabase.co/functions/v1/workout-days"
 const NAFAHAT_DAYS = "https://nafahat.lzadhito.com/api/istiqamah"
 
 interface LinkInfo {
