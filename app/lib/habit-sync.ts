@@ -7,10 +7,12 @@ import {
   currentHabits,
   habitOn,
   onHabitsChanged,
+  reflectionOn,
   settlePending,
   valueOn,
   type Habit,
   type HabitLogs,
+  type HabitReflections,
   type HabitStore,
 } from "~/lib/habits"
 import { pullLinkedDays } from "~/lib/habit-links"
@@ -37,7 +39,7 @@ interface HabitRow {
   weekdays: number[]
   user_id: string
   group_id: string | null
-  details: Pick<Habit, "unit" | "items" | "bits" | "link" | "chores" | "who" | "each" | "note" | "noteSeen" | "past">
+  details: Pick<Habit, "unit" | "items" | "bits" | "link" | "reflect" | "chores" | "who" | "each" | "note" | "noteSeen" | "past">
 }
 
 interface GroupRow {
@@ -63,10 +65,17 @@ interface MemberLogRow extends LogRow {
   user_id: string
 }
 
+interface ReflectionRow {
+  habit_id: string
+  day: string
+  body: string
+}
+
 interface Rows {
   habits: HabitRow[]
   logs: LogRow[]
   memberLogs?: MemberLogRow[]
+  reflections?: ReflectionRow[]
   groups?: GroupRow[]
   members?: MemberRow[]
 }
@@ -87,8 +96,8 @@ function eachOn(habits: Habit[]) {
   }
 }
 
-export function fromRows({ habits, logs, memberLogs = [], groups = [], members = [] }: Rows, uid = ""): HabitStore {
-  const out: HabitStore = { habits: [], logs: {}, groups: [], others: {} }
+export function fromRows({ habits, logs, memberLogs = [], reflections = [], groups = [], members = [] }: Rows, uid = ""): HabitStore {
+  const out: HabitStore = { habits: [], logs: {}, reflections: {}, groups: [], others: {} }
   for (const h of habits) {
     // Only for the member who wrote it
     const { note, noteSeen, ...details } = h.details
@@ -110,6 +119,7 @@ export function fromRows({ habits, logs, memberLogs = [], groups = [], members =
     ...logs.filter((l) => !isEach(l.habit_id, l.day)),
     ...memberLogs.filter((l) => l.user_id === uid && isEach(l.habit_id, l.day)),
   ])
+  for (const r of reflections) (out.reflections![r.day] ??= {})[r.habit_id] = r.body
   for (const id of new Set(memberLogs.map((l) => l.user_id))) {
     if (id !== uid) out.others![id] = toLogs(memberLogs.filter((l) => l.user_id === id))
   }
@@ -183,9 +193,9 @@ async function syncOnce(): Promise<void> {
   if (!uid) return
   claimHabits(uid)
   await sendPending(supabase, uid)
-  const server = await load(supabase, uid)
+  const [server, reflections] = await Promise.all([load(supabase, uid), syncReflections(supabase, uid)])
   // Signed out or switched account while loading
-  if (readStoredSession()?.user.id === uid) applyServerHabits(server)
+  if (readStoredSession()?.user.id === uid) applyServerHabits({ ...server, reflections: reflections ?? currentHabits().reflections })
 }
 
 const timeout = () => AbortSignal.timeout(REQUEST_TIMEOUT_MS)
@@ -254,6 +264,35 @@ async function load(supabase: SupabaseClient, uid: string): Promise<HabitStore> 
     ),
   ])
   return fromRows({ habits, logs, memberLogs: [...mine, ...others], groups, members }, uid)
+}
+
+// Apart from the rest, so habits keep syncing where the table does not exist yet (migration 13). What
+// was written then stays pending, and undefined means: keep this phone's copy.
+async function syncReflections(supabase: SupabaseClient, uid: string): Promise<HabitReflections | undefined> {
+  try {
+    const s = currentHabits()
+    const pending = Object.entries(s.pending ?? {}).filter(([key]) => key.startsWith("reflection:"))
+    await sendRows(
+      pending,
+      (key) => {
+        const [, day, habit_id] = key.split(":")
+        return { habit_id, user_id: uid, day, body: reflectionOn(s, day, habit_id) }
+      },
+      (rows) => supabase.from("habit_reflections").upsert(rows, { onConflict: "habit_id,user_id,day" }).abortSignal(timeout())
+    )
+    const rows = await allRows<ReflectionRow>((from, to) =>
+      supabase
+        .from("habit_reflections")
+        .select("habit_id, day, body")
+        .order("day")
+        .order("habit_id")
+        .range(from, to)
+        .abortSignal(timeout())
+    )
+    return fromRows({ habits: [], logs: [], reflections: rows }).reflections
+  } catch {
+    return undefined
+  }
 }
 
 // `myName` is how the other members see this user.
@@ -332,7 +371,7 @@ function habitRow(h: Habit, uid: string) {
     since: h.since ?? null,
     weekdays: h.weekdays ?? [],
     group_id: h.groupId ?? null,
-    details: { unit: h.unit, items: h.items, bits: h.bits, link: h.link, chores: h.chores, who: h.who, each: h.each, note: h.note, noteSeen: h.noteSeen, past: h.past },
+    details: { unit: h.unit, items: h.items, bits: h.bits, link: h.link, reflect: h.reflect, chores: h.chores, who: h.who, each: h.each, note: h.note, noteSeen: h.noteSeen, past: h.past },
   }
 }
 

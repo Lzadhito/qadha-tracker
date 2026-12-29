@@ -481,3 +481,53 @@ test("a note to yourself waits until the habit was kept up for a month", async (
   await page.getByRole("button", { name: "Read", exact: true }).click()
   await expect(page.getByRole("dialog").getByText(words)).toBeVisible()
 })
+
+test("asks what was learned when a reading habit is done, and keeps the answer", async ({ app, page, supabase }) => {
+  await page.goto("/habits")
+  await page.getByRole("link", { name: app.t("habits.add") }).click()
+  await app.button("habits.presets.book").click()
+  await app.button("habits.next").click()
+  await expect(box(page, app.t("habits.reflectAsk"))).toBeChecked()
+  await page.getByLabel(app.t("habits.target"), { exact: true }).fill("2")
+  await app.button("habits.save").click()
+
+  const name = app.t("habits.presets.book")
+  const question = page.getByLabel(app.t("habits.reflectQuestion"))
+  await app.button("habits.more", { name }).click()
+  await expect(page.getByText(app.t("habits.of", { target: 2, unit: app.t("habits.units").split("|")[1] }))).toBeVisible()
+  await expect(question).toHaveCount(0)
+  await app.button("habits.more", { name }).click()
+  await question.fill("Small steps last")
+  await app.button("habits.reflectSave").click()
+  await expect(question).toHaveCount(0)
+  await expect.poll(() => supabase.tables.habit_reflections).toMatchObject([{ user_id: UID, day: TODAY, body: "Small steps last" }])
+  expect(supabase.tables.habits).toMatchObject([{ details: { reflect: true } }])
+
+  await page.reload()
+  await page.getByRole("button", { name, exact: true }).click()
+  await expect(page.getByText("Small steps last")).toBeVisible()
+  await app.button("habits.reflectEdit").click()
+  await expect(question).toHaveValue("Small steps last")
+})
+
+test("skipping the question keeps the tick, and an answer waits while its table is missing", async ({ app, page, supabase }) => {
+  supabase.noReflections = true
+  supabase.tables.habits.push(habit("h1", "Sirah", { details: { reflect: true } }), habit("h2", "Water"))
+  await page.goto("/habits")
+  await box(page, "Water").click()
+  await box(page, "Sirah").click()
+  await app.button("habits.reflectSkip").click()
+  await expect(box(page, "Sirah")).toBeChecked()
+  await expect.poll(() => supabase.tables.habit_logs).toHaveLength(2)
+
+  await box(page, "Sirah").click()
+  await box(page, "Sirah").click()
+  await page.getByLabel(app.t("habits.reflectQuestion")).fill("Patience")
+  await app.button("habits.reflectSave").click()
+  await expect.poll(() => supabase.calls).toContain("POST /rest/v1/habit_reflections")
+  expect(supabase.tables.habit_reflections).toEqual([])
+
+  supabase.noReflections = false
+  await page.reload()
+  await expect.poll(() => supabase.tables.habit_reflections).toMatchObject([{ habit_id: "h1", body: "Patience" }])
+})

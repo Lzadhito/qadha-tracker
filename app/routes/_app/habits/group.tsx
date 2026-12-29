@@ -3,7 +3,7 @@ import { useNavigate, useParams } from "@solidjs/router"
 import { Plus } from "@lucide/solid"
 import { HabitArt } from "~/components/habits/art"
 import { Avatar, BackButton, MemberBar, peopleOf, tintAt, TickButton, type Person, type Tint } from "~/components/habits/parts"
-import { InviteSheet, NameForm } from "~/components/habits/sheets"
+import { InviteSheet, NameForm, ReflectSheet } from "~/components/habits/sheets"
 import { CheckRow, CountCard, HabitName, ItemTiles } from "~/components/habits/views"
 import { NotFound } from "~/components/screens"
 import { Button } from "~/components/ui/button"
@@ -11,6 +11,7 @@ import { startHabitSync } from "~/lib/habit-sync"
 import {
   addDays,
   amountOf,
+  asksReflection,
   choreOn,
   cleanDays,
   isDone,
@@ -94,6 +95,7 @@ function Group(props: { group: HabitGroup }) {
   const navigate = useNavigate()
   const store = useHabitStore()
   const [today, setToday] = createSignal(wibDateKey())
+  const [reflectId, setReflectId] = createSignal<string | undefined>()
   const [inviting, setInviting] = createSignal(false)
   const me = readStoredSession()?.user.id
   onSettled(() => {
@@ -110,7 +112,11 @@ function Group(props: { group: HabitGroup }) {
   const habits = () => store().habits.filter((h) => h.groupId === props.group.id)
   const unnamed = () => props.group.members?.some((m) => m.id === me && !m.name)
   const value = (habit: Habit) => valueOn(store(), today(), habit.id)
-  const change = (habit: Habit) => (next: number) => setValue(today(), habit.id, next)
+  const change = (habit: Habit) => (next: number) => {
+    const asks = asksReflection(store(), habit, today(), next)
+    setValue(today(), habit.id, next)
+    if (asks) setReflectId(habit.id)
+  }
 
   return (
     <div class="mx-auto max-w-lg">
@@ -164,6 +170,12 @@ function Group(props: { group: HabitGroup }) {
           }}
         </For>
       </div>
+      <ReflectSheet
+        habit={habits().find((h) => h.id === reflectId())}
+        store={store()}
+        today={today()}
+        onClose={() => setReflectId(undefined)}
+      />
       <InviteSheet group={inviting() ? props.group : undefined} onClose={() => setInviting(false)} />
     </div>
   )

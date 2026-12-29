@@ -1,12 +1,25 @@
-import { createEffect, createSignal, Show } from "solid-js"
-import { Pencil } from "@lucide/solid"
+import { createEffect, createSignal, createUniqueId, For, Show, untrack } from "solid-js"
+import { NotebookPen, Pencil } from "@lucide/solid"
 import { toast } from "solid-sonner"
 import { Button, buttonVariants } from "~/components/ui/button"
 import { ConfirmButton } from "~/components/ui/confirm-dialog"
 import { Field } from "~/components/ui/field"
 import { Sheet } from "~/components/ui/sheet"
+import { formatFullDate } from "~/lib/format"
 import { createGroup, joinGroup, saveMemberName } from "~/lib/habit-sync"
-import { cleanDays, earnedNote, removeHabit, streakOf, type Habit, type HabitGroup, type HabitStore } from "~/lib/habits"
+import {
+  cleanDays,
+  earnedNote,
+  MAX_REFLECTION,
+  reflectionOn,
+  reflectionsOf,
+  removeHabit,
+  setReflection,
+  streakOf,
+  type Habit,
+  type HabitGroup,
+  type HabitStore,
+} from "~/lib/habits"
 import { t } from "~/lib/i18n"
 import { getLocalProfile } from "~/lib/local-profile"
 import { cn } from "~/lib/utils"
@@ -18,6 +31,7 @@ export function HabitSheet(props: {
   store: HabitStore
   today: string
   me?: string
+  onReflect: (habit: Habit) => void
   onClose: () => void
 }) {
   return (
@@ -32,6 +46,27 @@ export function HabitSheet(props: {
             </p>
             <Show when={props.store.groups?.find((g) => g.id === habit().groupId)}>
               {(group) => <p class="text-[15px]">{t("habits.sharedBy", { group: group().name })}</p>}
+            </Show>
+            <Show when={reflectionsOf(props.store, habit().id).length > 0}>
+              <section>
+                <h3 class="text-[15px] font-bold">{t("habits.reflections")}</h3>
+                <ul class="mt-2 max-h-[38svh] space-y-2 overflow-y-auto">
+                  <For each={reflectionsOf(props.store, habit().id)} keyed={(entry) => entry.day}>
+                    {(entry) => (
+                      <li class="rounded-xl bg-muted px-3 py-2.5">
+                        <p class="text-sm text-muted-foreground">{formatFullDate(new Date(`${entry().day}T00:00`))}</p>
+                        <p class="break-words whitespace-pre-wrap">{entry().text}</p>
+                      </li>
+                    )}
+                  </For>
+                </ul>
+              </section>
+            </Show>
+            <Show when={habit().reflect}>
+              <Button variant="secondary" class="w-full" onClick={() => props.onReflect(habit())}>
+                <NotebookPen />
+                {reflectionOn(props.store, props.today, habit().id) ? t("habits.reflectEdit") : t("habits.reflectWrite")}
+              </Button>
             </Show>
             <Show when={(habit().ownerId ?? props.me) === props.me}>
               <Show when={earnedNote(props.store, habit(), props.today)}>
@@ -61,6 +96,62 @@ export function HabitSheet(props: {
         )}
       </Show>
     </Sheet>
+  )
+}
+
+// Asked after the day's check-off, and opened from the habit's details. Closing it writes nothing.
+export function ReflectSheet(props: { habit: Habit | undefined; store: HabitStore; today: string; onClose: () => void }) {
+  return (
+    <Sheet open={!!props.habit} onOpenChange={(open) => !open && props.onClose()} title={props.habit?.name ?? ""}>
+      <Show when={props.habit}>
+        {(habit) => <ReflectForm habit={habit()} store={props.store} today={props.today} onClose={props.onClose} />}
+      </Show>
+    </Sheet>
+  )
+}
+
+function ReflectForm(props: { habit: Habit; store: HabitStore; today: string; onClose: () => void }) {
+  // Fixed when it opens: midnight may pass while writing.
+  const { id, day, before } = untrack(() => ({
+    id: props.habit.id,
+    day: props.today,
+    before: reflectionOn(props.store, props.today, props.habit.id),
+  }))
+  const fieldId = createUniqueId()
+  const [text, setText] = createSignal(before)
+  return (
+    <form
+      class="space-y-4"
+      onSubmit={(event) => {
+        event.preventDefault()
+        setReflection(day, id, text())
+        props.onClose()
+      }}
+    >
+      <div>
+        <label for={fieldId} class="mb-2 block text-[22px] leading-tight font-bold">
+          {t("habits.reflectQuestion")}
+        </label>
+        <textarea
+          id={fieldId}
+          class={cn(inputClass, "h-auto resize-none py-2.5 font-normal")}
+          rows="4"
+          maxlength={MAX_REFLECTION}
+          placeholder={t("habits.reflectPlaceholder")}
+          value={text()}
+          onInput={(e) => setText(e.currentTarget.value)}
+        />
+        <p class="mt-1.5 text-sm text-muted-foreground">{t("habits.reflectPrivate")}</p>
+      </div>
+      <div class="flex justify-end gap-2.5">
+        <Button type="button" variant="outline" onClick={() => props.onClose()}>
+          {before ? t("common.cancel") : t("habits.reflectSkip")}
+        </Button>
+        <Button type="submit" disabled={text().trim() === before}>
+          {t("habits.reflectSave")}
+        </Button>
+      </div>
+    </form>
   )
 }
 
