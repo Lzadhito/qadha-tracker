@@ -2,12 +2,13 @@ import { createEffect, createMemo, lazy, onSettled, Show } from "solid-js"
 import type { JSX } from "@solidjs/web"
 import { createRouter, useLocation, useNavigate, type RouteSectionProps } from "@solidjs/router"
 import { LoadingScreen, NotFound } from "~/components/screens"
-import { requireOnboarded, requireUnonboarded } from "~/lib/guards"
+import { requireNew, requireStarted, requireUnonboarded } from "~/lib/guards"
 import { readStoredSession, getSupabase } from "~/lib/supabase"
 import { startOutboxSync } from "~/lib/sync"
 import { BottomNav } from "~/components/nav/BottomNav"
+import { QadhaGate } from "~/components/qadha/QadhaGate"
 // Home is what people open, so it ships in the first file; other screens load when visited.
-import Log from "~/routes/_app/log"
+import Habits from "~/routes/_app/habits/index"
 
 function Redirect(props: { to: string }) {
   const navigate = useNavigate()
@@ -16,7 +17,7 @@ function Redirect(props: { to: string }) {
 }
 
 // Shows its children only once `check` says the user belongs here.
-function Guarded(props: { check: typeof requireOnboarded; children: JSX.Element }) {
+function Guarded(props: { check: typeof requireStarted; children: JSX.Element }) {
   const navigate = useNavigate()
   const destination = createMemo(() => props.check())
   createEffect(destination, (to) => {
@@ -62,7 +63,7 @@ function AppLayout(props: RouteSectionProps) {
   })
 
   return (
-    <Guarded check={requireOnboarded}>
+    <Guarded check={requireStarted}>
       <main class={fullScreen() ? undefined : "pb-24"}>{props.children}</main>
       <Show when={!fullScreen()}>
         <BottomNav />
@@ -72,12 +73,24 @@ function AppLayout(props: RouteSectionProps) {
 }
 
 const OnboardingLayout = lazy(() => import("~/routes/_onboarding/layout"))
+const Welcome = lazy(() => import("~/routes/welcome"))
+const Log = lazy(() => import("~/routes/_app/log"))
+const History = lazy(() => import("~/routes/_app/history/index"))
+const HistoryEntry = lazy(() => import("~/routes/_app/history/entry"))
 
 export const Router = createRouter({
   routes: [
     { path: "/auth/sign-in", component: lazy(() => import("~/routes/_auth/sign-in")) },
     { path: "/auth/sign-up", component: () => <Redirect to="/auth/sign-in" /> },
     { path: "/auth/callback", component: lazy(() => import("~/routes/_auth/callback")) },
+    {
+      path: "/welcome",
+      component: () => (
+        <Guarded check={requireNew}>
+          <Welcome />
+        </Guarded>
+      ),
+    },
     {
       path: "/onboarding",
       component: (props: RouteSectionProps) => (
@@ -98,15 +111,29 @@ export const Router = createRouter({
       path: "/",
       component: AppLayout,
       children: [
-        { path: "/", component: () => <Redirect to="/log" /> },
-        { path: "/log", component: Log },
-        { path: "/habits", component: lazy(() => import("~/routes/_app/habits/index")) },
+        { path: "/", component: () => <Redirect to="/habits" /> },
+        {
+          path: "/log",
+          component: () => (
+            <QadhaGate>
+              <Log />
+            </QadhaGate>
+          ),
+        },
+        { path: "/habits", component: Habits },
         { path: "/habits/new", component: lazy(() => import("~/routes/_app/habits/new")) },
         { path: "/habits/:habitId/edit", component: lazy(() => import("~/routes/_app/habits/edit")) },
         { path: "/habits/:habitId/schedule", component: lazy(() => import("~/routes/_app/habits/schedule")) },
         { path: "/habits/group/:groupId", component: lazy(() => import("~/routes/_app/habits/group")) },
-        { path: "/history", component: lazy(() => import("~/routes/_app/history/index")) },
-        { path: "/history/:entryId", component: lazy(() => import("~/routes/_app/history/entry")) },
+        {
+          path: "/history",
+          component: () => (
+            <QadhaGate>
+              <History />
+            </QadhaGate>
+          ),
+        },
+        { path: "/history/:entryId", component: HistoryEntry },
         { path: "/settings", component: lazy(() => import("~/routes/_app/settings/index")) },
         { path: "/settings/data", component: lazy(() => import("~/routes/_app/settings/data")) },
         { path: "/settings/about", component: lazy(() => import("~/routes/_app/settings/about")) },

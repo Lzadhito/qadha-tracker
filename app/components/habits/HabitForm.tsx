@@ -22,6 +22,7 @@ import {
 import { InviteSheet, TogetherSheet } from "~/components/habits/sheets"
 import { CheckRow, CountCard, ItemTiles } from "~/components/habits/views"
 import { Button } from "~/components/ui/button"
+import { LINKS } from "~/lib/habit-links"
 import { startHabitSync } from "~/lib/habit-sync"
 import {
   addHabit,
@@ -30,12 +31,14 @@ import {
   fullValue,
   HABIT_KINDS,
   itemBits,
+  linkOf,
   MAX_ITEMS,
   startingChores,
   updateHabit,
   useHabitStore,
   type Habit,
   type HabitKind,
+  type HabitLink,
 } from "~/lib/habits"
 import { t } from "~/lib/i18n"
 import { readStoredSession } from "~/lib/supabase"
@@ -57,11 +60,14 @@ interface Preset {
   // Which of itemSets()
   items?: number
   days?: number[]
+  link?: HabitLink
 }
 
 const [BLUE, YELLOW, PINK, PEACH, LAVENDER] = TINTS.map((tint) => tint.fill)
 
 const PRESETS: Preset[] = [
+  { key: "workout", color: LAVENDER, kind: "check", days: LINKS.workout.weekdays, link: "workout" },
+  { key: "nafahat", color: YELLOW, kind: "check", link: "nafahat" },
   { key: "prayer", color: PINK, kind: "check", items: 0 },
   { key: "book", color: YELLOW, kind: "count", target: 10, unit: 1 },
   { key: "fast", color: LAVENDER, kind: "check", days: [1, 4] },
@@ -72,6 +78,21 @@ const PRESETS: Preset[] = [
   { key: "sport", color: LAVENDER, kind: "count", target: 20, unit: 0 },
   { key: "water", color: BLUE, kind: "count", target: 8, unit: 3 },
 ]
+
+const habitOf = (preset: Preset) => ({
+  name: t(`habits.presets.${preset.key}`),
+  kind: preset.kind,
+  target: preset.target ?? 20,
+  unit: unitNames()[preset.unit ?? 0],
+  items: preset.items === undefined ? undefined : itemSets()[preset.items],
+  weekdays: preset.days ?? EVERY_DAY,
+})
+
+// A suggestion as a ready habit, for the welcome screen. Not for chores, which need writing first.
+export function suggestedHabit(key: string) {
+  const preset = PRESETS.find((p) => p.key === key)!
+  return { ...habitOf(preset), color: preset.color }
+}
 
 // A filled-in example of each kind, shown on its card.
 function Sample(props: { kind: HabitKind }) {
@@ -147,6 +168,7 @@ export function HabitForm(props: { habit?: Habit }) {
   const [target, setTarget] = createSignal(String(start?.target ?? 20))
   const [unit, setUnit] = createSignal(start ? (start.unit ?? "") : unitNames()[0])
   const [items, setItems] = createSignal<ItemRow[]>(start ? toRows(start.items ?? [], itemBits(start)) : [])
+  const [link, setLink] = createSignal<HabitLink | undefined>(start && linkOf(start))
   const [days, setDays] = createSignal(start?.weekdays?.length ? start.weekdays : EVERY_DAY)
   const [chores, setChores] = createSignal<Record<number, string>>(start ? startingChores(start) : {})
   const [since, setSince] = createSignal(start?.since ?? today)
@@ -179,6 +201,7 @@ export function HabitForm(props: { habit?: Habit }) {
     target: Math.max(1, Math.floor(Number(target())) || 1),
     unit: unit(),
     items: kind() === "check" ? writtenItems().map((item) => item.text) : undefined,
+    link: kind() === "check" ? link() : undefined,
     since: since() || today,
     weekdays: days(),
     chores: chores(),
@@ -203,6 +226,7 @@ export function HabitForm(props: { habit?: Habit }) {
     setUnit(unitNames()[preset.unit ?? 0])
     setItems(preset.items === undefined ? [] : toRows(itemSets()[preset.items]))
     setDays(preset.days ?? EVERY_DAY)
+    setLink(preset.link)
     setTried(0)
   }
 
@@ -388,6 +412,16 @@ export function HabitForm(props: { habit?: Habit }) {
     </>
   )
 
+  const LinkFields = (props: { link: HabitLink }) => (
+    <>
+      <Label class="mt-6 mb-1">{t("habits.linked", { app: LINKS[props.link].app })}</Label>
+      <p class="mb-2.5 text-[15px] text-muted-foreground">
+        {t(`habits.linkHint.${props.link}`)} {t("habits.sameAccount")}
+      </p>
+      <Chip onClick={() => setLink(undefined)}>{t("habits.unlink")}</Chip>
+    </>
+  )
+
   const Details = () => (
     <Screen
       action={
@@ -422,7 +456,9 @@ export function HabitForm(props: { habit?: Habit }) {
             <CountFields />
           </Show>
           <Show when={kind() === "check"}>
-            <ItemFields />
+            <Show when={link()} fallback={<ItemFields />}>
+              {(link) => <LinkFields link={link()} />}
+            </Show>
           </Show>
           <Show
             when={kind() !== "quit"}

@@ -44,3 +44,9 @@ export function formatTodayDate(date: Date = new Date()): string {
 export function formatFullDate(date: Date): string {
   return `${formatTodayDate(date)} ${date.getFullYear()}`
 }
+
+// "March 2026" or "Mar" for a yyyy-MM month
+export function formatMonth(month: string, width: "long" | "short" = "long"): string {
+  const p = dateParts(new Date(`${month}-01T00:00`), { month: width, year: "numeric" })
+  return width === "short" ? p.month! : `${p.month} ${p.year}`
+}

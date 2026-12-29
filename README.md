@@ -1,6 +1,6 @@
 # Istiqamah
 
-A web app for Muslims to track and manage missed (*qadha*) prayers and Ramadan fasts.
+A habit tracker for Muslims, with an optional tracker for missed (*qadha*) prayers and Ramadan fasts.
 
 > **Fiqh basis:** Built on the **jumhur** (majority) position that qadha is obligatory for all missed prayers. Note: Ibn Taymiyyah held that prayers missed out of deliberate neglect require repentance rather than make-up — this app does not implement that view.
 
@@ -8,13 +8,28 @@ Production: https://istiqamah.lzadhito.com (hosted on Netlify). In Supabase → 
 
 ## Features
 
-- **Onboarding wizard** — enter birth year, gender, *baligh* age, menstruation averages (for women), and missed-prayer / fasting phases to calculate your baseline debt
+- **Habits** — the home screen: checklists, counts, "free from" streaks, daily chores, and shared habits
+- **Welcome** — a new user picks their first habits
+- **Qadha setup** — optional, offered the first time the Qadha tab is opened: enter birth year, gender, *baligh* age, menstruation averages (for women), and missed-prayer / fasting phases to calculate your baseline debt
 - **Daily log** — mark each of the 5 prayers as qadha'd today; log fasting qadha
 - **Bulk actions** — log all 5 prayers in one tap, or log remaining prayers for the day
 - **Adjust remaining** — manually correct prayer/fasting counts at any time
 - **History** — browse past log entries
 - **ETA estimate** — shows how many days/months/years of qadha remain
 - **Offline-capable PWA** — installable on mobile
+
+## Habits filled in by other apps
+
+Two habits are ticked only by another app (`app/lib/habit-links.ts`), never by hand. Disconnecting one while editing it makes it an ordinary habit.
+
+Nobody has to set them up: the first time the Habits page opens and the other app reports days, the habit is added with its whole history. That happens once per habit and account (`habit_imports`, from `supabase/migrations/12_habit_imports.sql`), so a habit you remove is not added again. Until that migration has run, the habits must be added by hand and get the last 14 days. Deploy the other apps first: an older Nafahat answers with 31 days at most, and that would be recorded as the whole history.
+
+| Habit | Done on a day with | Needs |
+|---|---|---|
+| Workout | a finished session or class in Side Quest | Side Quest's `workout-days` function (another address: `VITE_SIDE_QUEST_DAYS_URL`) |
+| Learn Islam with Nafahat | a finished vocabulary lesson, or a sirah letter finished for the first time, in Nafahat | nothing to set up |
+
+Every signed-in user who opens the Habits page is looked up. The other app receives this app's access token, checks it with this Supabase project and looks the person up by their Google email. It answers with dates only. If a habit is shared with a group, its members see those days like any other mark.
 
 ## Tech Stack
 
