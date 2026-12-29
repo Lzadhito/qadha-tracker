@@ -342,16 +342,14 @@
       "tasks": "Tugas per hari"
     },
     "sample": {
-      "dhikr": "Dzikir harian",
+      "dhikr": "Dzikir",
       "morning": "Pagi",
       "evening": "Petang",
-      "quran": "Baca Quran",
-      "pages": "/ 2 hal.",
-      "smoke": "Bebas rokok",
       "daysUnit": "hari",
-      "house": "Rapihin rumah",
+      "house": "Beres-beres rumah",
       "bathroom": "Kamar mandi",
-      "yard": "Halaman"
+      "yard": "Halaman",
+      "late": "Bebas begadang"
     },
     "openApp": "Buka {{app}}",
     "broughtIn": "{{name}} ditambahkan",
@@ -370,15 +368,14 @@
     "presets": {
       "workout": "Workout",
       "nafahat": "Belajar Islam di Nafahat",
-      "prayer": "Shalat tepat waktu",
-      "book": "Baca buku",
-      "fast": "Puasa sunnah",
+      "prayer": "Shalat berjamaah",
+      "book": "Baca sebelum tidur",
+      "duha": "Shalat Duha",
       "quran": "Baca Quran",
-      "smoke": "Bebas rokok",
-      "house": "Rapihin rumah",
-      "dhikr": "Dzikir harian",
-      "sport": "Olahraga",
-      "water": "Minum air"
+      "late": "Bebas begadang",
+      "house": "Beres-beres rumah",
+      "dhikr": "Dzikir pagi petang",
+      "charity": "Sedekah"
     },
     "withWhom": "Dengan siapa?",
     "alone": "Sendiri",
