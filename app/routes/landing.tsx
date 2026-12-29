@@ -2,8 +2,8 @@ import type { JSX } from "@solidjs/web"
 import { createSignal, For } from "solid-js"
 import { AppCards } from "~/components/habits/AppCards"
 import { HabitArt, Sunrise } from "~/components/habits/art"
-import { focusRing, MemberBar, TickButton, TINTS } from "~/components/habits/parts"
-import { CountCard, HabitName, ItemTiles } from "~/components/habits/views"
+import { focusRing, MemberBar, TickButton } from "~/components/habits/parts"
+import { HabitName, ItemTiles } from "~/components/habits/views"
 import { PrayerIcon, SKY } from "~/components/prayer/sky"
 import { buttonVariants } from "~/components/ui/button"
 import { isDone, type Habit, type HabitKind } from "~/lib/habits"
@@ -51,16 +51,23 @@ function LanguageSwitch() {
   )
 }
 
+const rowCard = "rounded-[14px] bg-muted px-3.5 py-1.5"
+const tickRow = "flex items-center justify-between gap-3"
+
 // The Habit page in a phone, made of the app's own parts, so visitors can use it. Nothing is saved.
 function Demo() {
   const habits = (): Habit[] => [
-    { id: "prayers", name: t("landing.demo.prayers"), kind: "check", items: PRAYERS.map((p) => t(`prayers.${p}`)) },
-    { id: "quran", name: t("landing.demo.quran"), kind: "count", target: 4, unit: t("landing.demo.quranUnit") },
-    { id: "duha", name: t("landing.demo.duha"), kind: "check" },
+    { id: "prayers", name: t("landing.prayers"), kind: "check", items: PRAYERS.map((p) => t(`prayers.${p}`)) },
+    { id: "quran", name: t("habits.presets.quran"), kind: "check" },
+    { id: "duha", name: t("habits.presets.duha"), kind: "check" },
+    { id: "house", name: t("habits.sample.house"), kind: "tasks" },
   ]
-  // Fajr and Dhuhr are done, and 2 pages
-  const [values, setValues] = createSignal([0b11, 2, 1])
+  // Fajr and Dhuhr are done, and the two after them
+  const [values, setValues] = createSignal([0b11, 1, 1, 0])
   const set = (index: number) => (value: number) => setValues((old) => old.map((v, i) => (i === index ? value : v)))
+  const Tick = (props: { index: number; label: string }) => (
+    <TickButton checked={values()[props.index] > 0} label={props.label} onChange={(on) => set(props.index)(on ? 1 : 0)} />
+  )
   const done = () => habits().filter((habit, i) => isDone(habit, values()[i])).length
 
   return (
@@ -75,17 +82,22 @@ function Demo() {
       </div>
       <div class="space-y-3.5 px-2.5 pt-4 pb-6">
         <ItemTiles habit={habits()[0]} value={values()[0]} onChange={set(0)} />
-        <CountCard
-          habit={habits()[1]}
-          value={values()[1]}
-          onChange={set(1)}
-          tint={TINTS[1]}
-          wide
-          class="rounded-[18px]"
-        />
-        <div class="flex min-h-12 items-center justify-between gap-3">
-          <HabitName name={habits()[2].name} />
-          <TickButton checked={values()[2] > 0} label={habits()[2].name} onChange={(on) => set(2)(on ? 1 : 0)} />
+        <div class="space-y-1.5">
+          <For each={[1, 2]}>
+            {(index) => (
+              <div class={cn(rowCard, tickRow, "min-h-[60px]")}>
+                <HabitName name={habits()[index].name} />
+                <Tick index={index} label={habits()[index].name} />
+              </div>
+            )}
+          </For>
+        </div>
+        <div class={rowCard}>
+          <HabitName name={habits()[3].name} class="pt-1" />
+          <div class={cn(tickRow, "h-[46px]")}>
+            {t("habits.sample.bathroom")}
+            <Tick index={3} label={t("habits.sample.bathroom")} />
+          </div>
         </div>
       </div>
     </div>
@@ -152,19 +164,22 @@ function Hero() {
   )
 }
 
-const KINDS: HabitKind[] = ["check", "count", "quit", "tasks"]
+// The kinds offered for a new habit
+const KINDS: HabitKind[] = ["check", "quit", "tasks"]
 
 function Kinds() {
   return (
     <section class={cn(wrap, "py-16 md:py-24")}>
       <h2 class={h2}>{t("landing.kindsTitle")}</h2>
-      <ul class="mt-8 grid grid-cols-2 gap-x-4 gap-y-8 lg:grid-cols-4 lg:gap-x-6">
+      <ul class="mt-8 grid gap-6 sm:grid-cols-3">
         <For each={KINDS}>
           {(kind) => (
-            <li class="min-w-0">
-              <HabitArt scene={kind} class="aspect-[8/5] rounded-[20px]" />
-              <h3 class="mt-3 text-xl font-bold">{t(`habits.kind.${kind}`)}</h3>
-              <p class="mt-1 leading-snug text-pretty">{t(`landing.kinds.${kind}`)}</p>
+            <li class="grid grid-cols-2 items-center gap-4 sm:block">
+              <HabitArt scene={kind} class="aspect-[8/6] rounded-[20px] sm:aspect-[8/5]" />
+              <div class="min-w-0 sm:mt-3">
+                <h3 class="text-xl font-bold">{t(`habits.kind.${kind}`)}</h3>
+                <p class="mt-1 leading-snug text-pretty">{t(`landing.kinds.${kind}`)}</p>
+              </div>
             </li>
           )}
         </For>
@@ -216,7 +231,7 @@ function Together() {
           <h2 class={h2}>{t("landing.togetherTitle")}</h2>
           <p class={text}>{t("landing.togetherText")}</p>
           <div class="max-w-md pt-3">
-            <h3 class="font-bold">{t("landing.demo.prayers")}</h3>
+            <h3 class="font-bold">{t("landing.prayers")}</h3>
             <ul>
               <For each={people()}>{(row) => <MemberBar person={row.person} done={row.done} of={5} />}</For>
             </ul>

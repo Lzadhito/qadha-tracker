@@ -27,22 +27,16 @@
     "signingIn": "Signing in..."
   },
   "landing": {
-    "lead": "Istiqamah is a habit tracker for Muslims. Tick off your prayers, Quran and everyday goals, alone or with your family.",
+    "lead": "Istiqamah is a habit tracker for Muslims. Tick off your prayers, Quran and everyday habits, alone or with your family.",
     "start": "Start now",
     "signIn": "Sign in",
     "language": "Language",
     "startNote": "Sign in with Google. It runs in your browser, with nothing to download.",
-    "try": "Try it: tap a sun or a plus.",
-    "demo": {
-      "prayers": "Five daily prayers",
-      "quran": "Read Quran",
-      "quranUnit": "pages",
-      "duha": "Duha prayer"
-    },
-    "kindsTitle": "Four ways to keep a habit",
+    "try": "Try it: tap a sun or a box.",
+    "prayers": "Five daily prayers",
+    "kindsTitle": "Three ways to keep a habit",
     "kinds": {
       "check": "Tick it off, all at once or part by part, like the five prayers.",
-      "count": "Set a daily target, such as 2 pages or 20 minutes.",
       "quit": "Count the days since you stopped, such as staying up late.",
       "tasks": "Write a chore for each day. The schedule repeats every week."
     },

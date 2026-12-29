@@ -27,22 +27,16 @@
     "signingIn": "Sedang masuk..."
   },
   "landing": {
-    "lead": "Istiqamah adalah pencatat kebiasaan untuk muslim. Centang shalat, bacaan Quran, dan target harianmu, sendiri atau bersama keluarga.",
+    "lead": "Istiqamah adalah pencatat kebiasaan untuk muslim. Centang shalat, baca Quran, dan kebiasaan harianmu, sendiri atau bersama keluarga.",
     "start": "Mulai sekarang",
     "signIn": "Masuk",
     "language": "Bahasa",
     "startNote": "Masuk dengan Google. Langsung di browser, tanpa mengunduh apa pun.",
-    "try": "Coba ketuk matahari atau tanda plus.",
-    "demo": {
-      "prayers": "Shalat lima waktu",
-      "quran": "Baca Quran",
-      "quranUnit": "halaman",
-      "duha": "Shalat Duha"
-    },
-    "kindsTitle": "Empat cara menjaga kebiasaan",
+    "try": "Coba ketuk matahari atau kotaknya.",
+    "prayers": "Shalat lima waktu",
+    "kindsTitle": "Tiga cara menjaga kebiasaan",
     "kinds": {
       "check": "Centang sekaligus atau satu per satu, seperti shalat lima waktu.",
-      "count": "Pasang target harian, misalnya 2 halaman atau 20 menit.",
       "quit": "Hitung hari sejak kamu berhenti, misalnya dari begadang.",
       "tasks": "Tulis tugas untuk tiap hari. Jadwalnya berulang setiap minggu."
     },
