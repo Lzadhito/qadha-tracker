@@ -27,6 +27,9 @@ import { cn } from "~/lib/utils"
 import { weekdayName } from "~/lib/weekdays"
 import { wibDateKey } from "~/lib/wib"
 
+// Each habit sits on its own surface, so one row can't be mistaken for the next.
+const ROW_CARD = "rounded-[14px] bg-muted px-3.5 py-1.5"
+
 function startAgain(habit: Habit, today: string) {
   const before = habit.since
   restartQuit(habit.id, today)
@@ -131,9 +134,6 @@ function Week(props: { store: HabitStore; today: string }) {
     </ol>
   )
 }
-
-// Each habit sits on its own surface, so one row can't be mistaken for the next.
-const ROW_CARD = "rounded-[14px] bg-muted px-3.5 py-1.5"
 
 export default function Habits() {
   const store = useHabitStore()
