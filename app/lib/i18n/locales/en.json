@@ -470,5 +470,12 @@
     "shareText": "Join {{group}} on Istiqamah with the code {{code}}",
     "groupEmpty": "No habits in this group yet.",
     "saveName": "Save name"
+  },
+  "install": {
+    "title": "Install Istiqamah",
+    "android": "Add it to your home screen to open it like an app.",
+    "ios": "Tap Share, then \"Add to Home Screen\".",
+    "install": "Install",
+    "notNow": "Not now"
   }
 }
