@@ -65,7 +65,7 @@ interface Preset {
 const [BLUE, YELLOW, PINK, PEACH, LAVENDER] = TINTS.map((tint) => tint.fill)
 
 const PRESETS: Preset[] = [
-  { key: "workout", color: LAVENDER, kind: "check", days: [1, 3, 5], link: "workout" },
+  { key: "workout", color: LAVENDER, kind: "check", days: LINKS.workout.weekdays, link: "workout" },
   { key: "arabic", color: YELLOW, kind: "check", link: "arabic" },
   { key: "sirah", color: PEACH, kind: "check", link: "sirah" },
   { key: "prayer", color: PINK, kind: "check", items: 0 },

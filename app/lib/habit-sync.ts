@@ -147,7 +147,7 @@ export function startHabitSync(): () => void {
   const run = () => {
     // After the sync, so a day unticked on another phone is known and stays that way.
     syncHabits()
-      .then(pullLinkedDays)
+      .then(() => pullLinkedDays(syncHabits))
       .catch(() => {
         // offline or Supabase paused: the changes stay pending
       })

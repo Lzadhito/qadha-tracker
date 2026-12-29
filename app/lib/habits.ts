@@ -234,6 +234,11 @@ export function isDue(habit: Habit, dateKey: string): boolean {
   return days.includes(weekdayOf(dateKey))
 }
 
+// Whether a day counts for a habit: it is due, or another app reported it done on a day off.
+export function countsOn(s: HabitStore, habit: Habit, dateKey: string): boolean {
+  return isDue(habit, dateKey) || (!!habit.link && valueOn(s, dateKey, habit.id) > 0)
+}
+
 export function itemBits(habit: Pick<Habit, "items" | "bits">): number[] {
   return habit.bits ?? (habit.items ?? []).map((_, index) => index)
 }
@@ -269,7 +274,7 @@ export function fullValue(habit: Habit): number {
 
 // 0 to 1 over everything due that day; undefined when nothing is.
 export function dayProgress(s: HabitStore, dateKey: string): number | undefined {
-  const due = s.habits.filter((h) => h.kind !== "quit" && isDue(h, dateKey))
+  const due = s.habits.filter((h) => h.kind !== "quit" && countsOn(s, h, dateKey))
   if (due.length === 0) return undefined
   const parts = due.map((h) => {
     const { done, of } = amountOf(habitOn(h, dateKey), valueOn(s, dateKey, h.id))
@@ -300,7 +305,7 @@ export function streakOf(s: HabitStore, habit: Habit, today: string): number {
   let day = today
   if (!doneOn(today) && isDue(habit, today)) day = addDays(today, -1)
   for (let i = 0; i < 366; i++) {
-    if (isDue(habit, day)) {
+    if (countsOn(s, habit, day)) {
       if (!doneOn(day)) break
       count++
     }
@@ -365,8 +370,8 @@ function tidy(input: NewHabit, today: string, taken: number[] = []): NewHabit {
   }
 }
 
-export function addHabit(input: NewHabit, today = wibDateKey()): Habit {
-  const habit: Habit = { id: crypto.randomUUID(), ...tidy(input, today) }
+export function addHabit(input: NewHabit, today = wibDateKey(), id: string = crypto.randomUUID()): Habit {
+  const habit: Habit = { id, ...tidy(input, today) }
   commit({ ...current, habits: [...current.habits, habit] }, `habit:${habit.id}`)
   return habit
 }
@@ -426,13 +431,13 @@ export function setValue(dateKey: string, habitId: string, value: number) {
   commit({ ...s, logs: { ...s.logs, [dateKey]: day } }, `log:${dateKey}:${habitId}`)
 }
 
-// Marks days another app reports as done. A day that already has a value here keeps it, also when it
-// was unticked by hand.
+// Marks days another app reports as done, days off included. A day that already has a value here
+// keeps it, also when it was unticked by hand.
 export function fillDays(habitId: string, days: string[]) {
   const s = current
   const habit = s.habits.find((h) => h.id === habitId)
   if (!habit) return
-  const open = days.filter((day) => s.logs[day]?.[habitId] === undefined && isDue(habit, day))
+  const open = days.filter((day) => s.logs[day]?.[habitId] === undefined)
   if (open.length === 0) return
   const logs = { ...s.logs }
   for (const day of open) logs[day] = { ...logs[day], [habitId]: fullValue(habit) }

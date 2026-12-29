@@ -16,7 +16,9 @@ A web app for Muslims to track and manage missed (*qadha*) prayers and Ramadan f
 
 ## Habits filled in by other apps
 
-Three suggested habits tick themselves (`app/lib/habit-links.ts`). They can still be ticked by hand, and a day you untick stays that way.
+Three habits tick themselves (`app/lib/habit-links.ts`). They can still be ticked by hand, and a day you untick stays that way.
+
+Nobody has to set them up: the first time the Habits page opens and the other app reports days, the habit is added with its whole history. That happens once per habit and account (`habit_imports`, from `supabase/migrations/12_habit_imports.sql`), so a habit you remove is not added again. Until that migration has run, the habits must be added by hand and get the last 14 days.
 
 | Habit | Done on a day with | Needs |
 |---|---|---|
@@ -24,7 +26,7 @@ Three suggested habits tick themselves (`app/lib/habit-links.ts`). They can stil
 | Learn Arabic | a finished vocabulary lesson in Nafahat | `ISTIQAMAH_SUPABASE_URL` and `ISTIQAMAH_SUPABASE_ANON_KEY` in Nafahat |
 | Learn sirah | a sirah letter finished for the first time in Nafahat | the same |
 
-The other app receives this app's access token, checks it with this Supabase project and looks the person up by their Google email. It answers with dates only. If a habit is shared with a group, its members see those days like any other mark.
+Every signed-in user who opens the Habits page is looked up. The other app receives this app's access token, checks it with this Supabase project and looks the person up by their Google email. It answers with dates only. If a habit is shared with a group, its members see those days like any other mark.
 
 ## Tech Stack
 

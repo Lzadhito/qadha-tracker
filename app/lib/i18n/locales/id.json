@@ -324,9 +324,11 @@
       "yard": "Halaman"
     },
     "openApp": "Buka {{app}}",
+    "broughtIn": "{{name}} ditambahkan dari {{app}}",
+    "broughtInHint": "Hari-hari sebelumnya juga ikut. Bisa dihapus kapan saja.",
     "linked": "Terhubung ke {{app}}",
     "linkHint": {
-      "workout": "Tercentang sendiri kalau kamu selesai latihan di hari yang dipilih.",
+      "workout": "Tercentang sendiri di hari kamu selesai latihan, termasuk hari libur.",
       "arabic": "Tercentang sendiri di hari kamu selesai satu pelajaran mufradat.",
       "sirah": "Tercentang sendiri di hari kamu selesai satu surat sirah baru."
     },

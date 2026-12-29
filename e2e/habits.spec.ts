@@ -344,6 +344,7 @@ test("only the member who made a shared habit can edit it", async ({ app, page, 
 
 test("a linked habit ticks itself from the other app, and stays unticked once undone", async ({ app, page, context, supabase }) => {
   const asked: string[] = []
+  supabase.tables.habit_imports.push({ user_id: UID, link: "arabic" })
   await context.route("https://nafahat.lzadhito.com/api/istiqamah**", (route) => {
     const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization" }
     if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers })
@@ -380,4 +381,37 @@ test("the workout habit asks Side Quest", async ({ app, page, context, supabase 
   supabase.tables.habits.push(habit("w", "Lift", { details: { link: "workout" } }))
   await page.goto("/habits")
   await expect(box(page, "Lift")).toBeChecked()
+})
+
+test("a Side Quest user's past workouts come along on the first visit, and a removed habit stays away", async ({ app, page, context, supabase }) => {
+  const asked: string[] = []
+  // Wednesday is one of its days, Tuesday and today (Thursday) are days off.
+  const days = ["2025-11-03", "2026-03-10", "2026-03-11", TODAY]
+  await context.route("https://sidequest.stub/**", (route) => {
+    const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization" }
+    if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers })
+    asked.push(new URL(route.request().url()).search)
+    return route.fulfill({ status: 200, headers, contentType: "application/json", body: JSON.stringify({ workout: days }) })
+  })
+  const name = app.t("habits.presets.workout")
+  await page.goto("/habits")
+  await expect(page.getByText(app.t("habits.broughtIn", { name, app: "Side Quest" }))).toBeVisible()
+  await expect(box(page, name)).toBeChecked()
+  await expect.poll(() => supabase.tables.habit_imports).toMatchObject([{ user_id: UID, link: "workout" }])
+  expect(supabase.tables.habits).toMatchObject([{ name, weekdays: [1, 3, 5], details: { link: "workout" } }])
+  expect(supabase.tables.habit_logs.map((log) => log.day).sort()).toEqual(days)
+  expect(asked).toEqual([""])
+
+  await page.reload()
+  await expect.poll(() => asked.length).toBe(2)
+  expect(asked[1]).toBe("?since=2026-02-26")
+
+  // Removed on another device
+  supabase.tables.habits = []
+  supabase.tables.habit_logs = []
+  await page.reload()
+  await expect(page.getByText(app.t("habits.empty"))).toBeVisible()
+  await page.waitForLoadState("networkidle")
+  await expect(box(page, name)).toHaveCount(0)
+  expect(supabase.tables.habits).toEqual([])
 })
