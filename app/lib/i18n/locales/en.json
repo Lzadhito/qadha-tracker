@@ -149,6 +149,7 @@
     "intro3": "Your data is encrypted at rest. Only you can read it.",
     "export": "Export all data (JSON)",
     "exporting": "Exporting...",
+    "exportFailed": "Couldn't export. Check your connection and try again.",
     "deleteAccount": "Delete account & all data",
     "deleteConfirm": "Delete account?",
     "deleteDescription": "This permanently deletes your account and all data — prayers, fasts, profile. This cannot be undone.",

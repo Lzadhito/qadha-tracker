@@ -149,6 +149,7 @@
     "intro3": "Data kamu terenkripsi saat disimpan. Hanya kamu yang bisa membacanya.",
     "export": "Ekspor semua data (JSON)",
     "exporting": "Mengekspor...",
+    "exportFailed": "Ekspor gagal. Periksa koneksimu lalu coba lagi.",
     "deleteAccount": "Hapus akun & semua data",
     "deleteConfirm": "Hapus akun?",
     "deleteDescription": "Ini menghapus permanen akun dan semua data — shalat, puasa, profil. Tidak bisa dibatalkan.",

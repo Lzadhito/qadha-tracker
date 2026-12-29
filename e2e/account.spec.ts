@@ -69,7 +69,10 @@ test("changes the language and name in settings", async ({ app, page, supabase, 
   await expect(page.locator("input").first()).toHaveValue("Budi")
 })
 
-test("exports the data as JSON", async ({ app, page }) => {
+test("exports the data as JSON", async ({ app, page, supabase }) => {
+  supabase.tables.habits.push({ id: "h1", user_id: UID, name: "Read" }, { id: "h2", user_id: "other", name: "Theirs" })
+  // More than one page of rows
+  for (let i = 0; i < 1001; i++) supabase.tables.habit_logs.push({ habit_id: "h1", user_id: UID, day: `d${i}`, value: 1 })
   await page.goto("/settings/data")
   const download = page.waitForEvent("download")
   await app.button("data.export").click()
@@ -79,6 +82,8 @@ test("exports the data as JSON", async ({ app, page }) => {
   expect(data.prayer_ledger).toHaveLength(5)
   expect(data.fasting_ledger).toHaveLength(1)
   expect(data.profile.user_id).toBe(UID)
+  expect(data.habits.map((h: { name: string }) => h.name)).toEqual(["Read"])
+  expect(data.habit_logs).toHaveLength(1001)
 })
 
 test("deletes the account", async ({ app, page, supabase }) => {
