@@ -79,6 +79,21 @@ const PRESETS: Preset[] = [
   { key: "water", color: BLUE, kind: "count", target: 8, unit: 3 },
 ]
 
+const habitOf = (preset: Preset) => ({
+  name: t(`habits.presets.${preset.key}`),
+  kind: preset.kind,
+  target: preset.target ?? 20,
+  unit: unitNames()[preset.unit ?? 0],
+  items: preset.items === undefined ? undefined : itemSets()[preset.items],
+  weekdays: preset.days ?? EVERY_DAY,
+})
+
+// A suggestion as a ready habit, for the welcome screen. Not for chores, which need writing first.
+export function suggestedHabit(key: string) {
+  const preset = PRESETS.find((p) => p.key === key)!
+  return { ...habitOf(preset), color: preset.color }
+}
+
 // A filled-in example of each kind, shown on its card.
 function Sample(props: { kind: HabitKind }) {
   const s = (key: string) => t(`habits.sample.${key}`)

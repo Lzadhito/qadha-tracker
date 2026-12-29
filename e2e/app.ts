@@ -29,7 +29,7 @@ export class App {
   // Home ------------------------------------------------------------------
 
   async openHome() {
-    await this.page.goto("/")
+    await this.page.goto("/log")
     await expect(this.homeTitle()).toBeVisible()
   }
 

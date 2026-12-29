@@ -55,12 +55,14 @@ async function submit(answers: OnboardingAnswers): Promise<boolean> {
     fastingPhases: answers.fastingPhases ?? [],
   })
 
+  // Settings can be changed before qadha is set up, so an existing profile keeps them.
+  const existing = await supabase.from("profiles").select("user_id").eq("user_id", user_id).maybeSingle()
+  if (existing.error) throw existing.error
+  const defaults = existing.data ? {} : { locale: locale(), timezone: "Asia/Jakarta" }
+
   const { error, data: profile } = await supabase
     .from("profiles")
-    .upsert(
-      { user_id, locale: locale(), timezone: "Asia/Jakarta", onboarded_at: new Date().toISOString() },
-      { onConflict: "user_id" }
-    )
+    .upsert({ user_id, ...defaults, onboarded_at: new Date().toISOString() }, { onConflict: "user_id" })
     .select("onboarded_at")
     .single()
   if (error) throw error

@@ -1,12 +1,16 @@
 # Istiqamah
 
-A web app for Muslims to track and manage missed (*qadha*) prayers and Ramadan fasts.
+A habit tracker for Muslims, with an optional tracker for missed (*qadha*) prayers and Ramadan fasts.
 
 > **Fiqh basis:** Built on the **jumhur** (majority) position that qadha is obligatory for all missed prayers. Note: Ibn Taymiyyah held that prayers missed out of deliberate neglect require repentance rather than make-up — this app does not implement that view.
 
+Production: https://istiqamah.lzadhito.com (hosted on Netlify). In Supabase → Authentication → URL Configuration, set the Site URL to this address and add `https://istiqamah.lzadhito.com/auth/callback` to Redirect URLs.
+
 ## Features
 
-- **Onboarding wizard** — enter birth year, gender, *baligh* age, menstruation averages (for women), and missed-prayer / fasting phases to calculate your baseline debt
+- **Habits** — the home screen: checklists, counts, "free from" streaks, daily chores, and shared habits
+- **Welcome** — a new user picks their first habits
+- **Qadha setup** — optional, offered the first time the Qadha tab is opened: enter birth year, gender, *baligh* age, menstruation averages (for women), and missed-prayer / fasting phases to calculate your baseline debt
 - **Daily log** — mark each of the 5 prayers as qadha'd today; log fasting qadha
 - **Bulk actions** — log all 5 prayers in one tap, or log remaining prayers for the day
 - **Adjust remaining** — manually correct prayer/fasting counts at any time
