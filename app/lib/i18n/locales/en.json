@@ -326,20 +326,22 @@
       "yard": "Backyard"
     },
     "openApp": "Open {{app}}",
-    "broughtIn": "{{name}} added from {{app}}",
-    "broughtInHint": "Your past days are here too. Remove it any time.",
+    "broughtIn": "{{name}} added",
+    "broughtInHint": "Your past days from {{app}} are here too. Remove it any time.",
+    "activity": {
+      "mufradat": "Vocabulary",
+      "sirah": "Sirah"
+    },
     "linked": "Connected to {{app}}",
     "linkHint": {
-      "workout": "Ticks itself on days you finish a workout, also on days off.",
-      "arabic": "Ticks itself on days you finish a vocabulary lesson.",
-      "sirah": "Ticks itself on days you finish a new sirah letter."
+      "workout": "Side Quest ticks this when you finish a workout, also on days off. You can't tick it by hand.",
+      "nafahat": "Nafahat ticks this when you finish a vocabulary lesson or a new sirah letter. You can't tick it by hand."
     },
     "sameAccount": "Use the same Google account in both apps.",
     "unlink": "Disconnect",
     "presets": {
       "workout": "Workout",
-      "arabic": "Learn Arabic",
-      "sirah": "Learn sirah",
+      "nafahat": "Learn Islam with Nafahat",
       "prayer": "Prayer on time",
       "book": "Read a book",
       "fast": "Sunnah fast",

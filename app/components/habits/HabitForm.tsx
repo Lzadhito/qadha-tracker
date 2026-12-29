@@ -31,6 +31,7 @@ import {
   fullValue,
   HABIT_KINDS,
   itemBits,
+  linkOf,
   MAX_ITEMS,
   startingChores,
   updateHabit,
@@ -66,8 +67,7 @@ const [BLUE, YELLOW, PINK, PEACH, LAVENDER] = TINTS.map((tint) => tint.fill)
 
 const PRESETS: Preset[] = [
   { key: "workout", color: LAVENDER, kind: "check", days: LINKS.workout.weekdays, link: "workout" },
-  { key: "arabic", color: YELLOW, kind: "check", link: "arabic" },
-  { key: "sirah", color: PEACH, kind: "check", link: "sirah" },
+  { key: "nafahat", color: YELLOW, kind: "check", link: "nafahat" },
   { key: "prayer", color: PINK, kind: "check", items: 0 },
   { key: "book", color: YELLOW, kind: "count", target: 10, unit: 1 },
   { key: "fast", color: LAVENDER, kind: "check", days: [1, 4] },
@@ -153,7 +153,7 @@ export function HabitForm(props: { habit?: Habit }) {
   const [target, setTarget] = createSignal(String(start?.target ?? 20))
   const [unit, setUnit] = createSignal(start ? (start.unit ?? "") : unitNames()[0])
   const [items, setItems] = createSignal<ItemRow[]>(start ? toRows(start.items ?? [], itemBits(start)) : [])
-  const [link, setLink] = createSignal<HabitLink | undefined>(start?.link)
+  const [link, setLink] = createSignal<HabitLink | undefined>(start && linkOf(start))
   const [days, setDays] = createSignal(start?.weekdays?.length ? start.weekdays : EVERY_DAY)
   const [chores, setChores] = createSignal<Record<number, string>>(start ? startingChores(start) : {})
   const [since, setSince] = createSignal(start?.since ?? today)

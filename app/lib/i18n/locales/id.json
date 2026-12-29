@@ -324,20 +324,22 @@
       "yard": "Halaman"
     },
     "openApp": "Buka {{app}}",
-    "broughtIn": "{{name}} ditambahkan dari {{app}}",
-    "broughtInHint": "Hari-hari sebelumnya juga ikut. Bisa dihapus kapan saja.",
+    "broughtIn": "{{name}} ditambahkan",
+    "broughtInHint": "Hari-hari sebelumnya dari {{app}} juga ikut. Bisa dihapus kapan saja.",
+    "activity": {
+      "mufradat": "Mufradat",
+      "sirah": "Sirah"
+    },
     "linked": "Terhubung ke {{app}}",
     "linkHint": {
-      "workout": "Tercentang sendiri di hari kamu selesai latihan, termasuk hari libur.",
-      "arabic": "Tercentang sendiri di hari kamu selesai satu pelajaran mufradat.",
-      "sirah": "Tercentang sendiri di hari kamu selesai satu surat sirah baru."
+      "workout": "Tercentang dari Side Quest kalau kamu selesai latihan, termasuk hari libur. Tidak bisa dicentang manual.",
+      "nafahat": "Tercentang dari Nafahat kalau kamu selesai satu pelajaran mufradat atau satu surat sirah baru. Tidak bisa dicentang manual."
     },
     "sameAccount": "Pakai akun Google yang sama di kedua aplikasi.",
     "unlink": "Putuskan",
     "presets": {
       "workout": "Workout",
-      "arabic": "Belajar bahasa Arab",
-      "sirah": "Belajar sirah",
+      "nafahat": "Belajar Islam di Nafahat",
       "prayer": "Shalat tepat waktu",
       "book": "Baca buku",
       "fast": "Puasa sunnah",
