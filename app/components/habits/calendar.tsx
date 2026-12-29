@@ -23,7 +23,8 @@ import { focusRing } from "./parts"
 
 const VIEWS = ["week", "month", "year"] as const
 type View = (typeof VIEWS)[number]
-const VIEW_KEY = "qadha:habit-calendar"
+// A new key, so views saved while Month was the default don't override the Week default.
+const VIEW_KEY = "qadha:habit-calendar:v2"
 
 function savedView(): View {
   try {
@@ -32,7 +33,7 @@ function savedView(): View {
   } catch {
     // storage unavailable: the default
   }
-  return "month"
+  return "week"
 }
 
 // The more of a day is done, the deeper its green.
