@@ -2,11 +2,13 @@ import { createSignal, For, lazy, Loading, onSettled, Show } from "solid-js"
 import { useNavigate } from "@solidjs/router"
 import { ChevronRight } from "@lucide/solid"
 import { toast } from "solid-sonner"
+import { lastTab } from "~/components/nav/BottomNav"
 import { Page } from "~/components/screens"
 import { Button } from "~/components/ui/button"
 import { Field, Input, Select } from "~/components/ui/field"
 import { Skeleton } from "~/components/ui/surface"
 import { signOut } from "~/lib/auth"
+import { hasQadha } from "~/lib/guards"
 import i18n, { locale, t } from "~/lib/i18n"
 import { getLocalProfile, saveLocalProfile } from "~/lib/local-profile"
 import { useFastingRemaining, usePrayerRemaining } from "~/lib/queries/use-remaining"
@@ -112,8 +114,11 @@ export default function Settings() {
   const prayers = usePrayerRemaining()
   const fasting = useFastingRemaining()
   const [adjustOpen, setAdjustOpen] = createSignal(false)
+  const [qadha, setQadha] = createSignal(false)
 
   onSettled(() => {
+    // Offline and unknown: leave the row hidden.
+    Promise.resolve(hasQadha()).then(setQadha, () => {})
     loadProfile().then((loaded) => {
       setProfile(() => loaded)
       if (loaded.language !== i18n.resolvedLanguage) i18n.changeLanguage(loaded.language)
@@ -126,7 +131,7 @@ export default function Settings() {
   }
 
   return (
-    <Page title={t("settings.title")} back="/log">
+    <Page title={t("settings.title")} back={lastTab()}>
       <section class="space-y-4">
         <h2 class="text-lg font-bold">{t("settings.profile")}</h2>
         <Show when={profile()} fallback={<Skeleton class="h-64" />}>
@@ -135,15 +140,17 @@ export default function Settings() {
       </section>
 
       <nav class="divide-y divide-border border-y border-border">
-        <button
-          type="button"
-          disabled={!prayers() || !fasting()}
-          onClick={() => setAdjustOpen(true)}
-          class={row}
-        >
-          {t("log.adjustRemaining")}
-          <ChevronRight class="size-5 text-muted-foreground" />
-        </button>
+        <Show when={qadha()}>
+          <button
+            type="button"
+            disabled={!prayers() || !fasting()}
+            onClick={() => setAdjustOpen(true)}
+            class={row}
+          >
+            {t("log.adjustRemaining")}
+            <ChevronRight class="size-5 text-muted-foreground" />
+          </button>
+        </Show>
         <For each={LINKS}>
           {(link) => (
             <a href={link.href} class={row}>

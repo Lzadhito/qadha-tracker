@@ -60,7 +60,7 @@ export function NotFound() {
     <div class="mx-auto max-w-sm space-y-4 px-5 py-20 text-center">
       <h1 class="text-2xl font-bold">404</h1>
       <p>{t("common.notFound")}</p>
-      <a href="/log" class={buttonVariants()}>
+      <a href="/" class={buttonVariants()}>
         {t("common.home")}
       </a>
     </div>
