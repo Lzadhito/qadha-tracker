@@ -12,10 +12,12 @@ import {
   cleanDays,
   countsOn,
   dayProgress,
+  earnedNote,
   isDone,
   isDue,
   restartQuit,
   setValue,
+  updateHabit,
   useHabitStore,
   valueOn,
   weekdayOf,
@@ -162,6 +164,8 @@ export default function Habits() {
   const counts = () => due().filter((h) => h.kind === "count")
   const tasks = () => store().habits.filter((h) => h.kind === "tasks")
   const resting = () => store().habits.filter((h) => h.kind !== "quit" && h.kind !== "tasks" && !countsOn(store(), h, today()))
+  // Notes earned but not read yet
+  const notes = () => store().habits.filter((h) => isMine(h) && !h.noteSeen && earnedNote(store(), h, today()))
   // An odd card out takes the full width.
   const isWide = (index: number) => index === counts().length - 1 && index % 2 === 0
 
@@ -173,6 +177,19 @@ export default function Habits() {
       </Show>
 
       <div class="space-y-3.5 px-5 pt-4">
+        <For each={notes()}>
+          {(habit) => (
+            <section class="rounded-[18px] bg-[#FFEDB3] px-4 pt-3 pb-4">
+              <h2 class="font-bold break-words">{t("habits.noteEarned", { name: habit.name })}</h2>
+              <p class="text-sm">{t("habits.noteFromYou")}</p>
+              <p class="mt-2 mb-3 text-[17px] break-words whitespace-pre-line">{habit.note}</p>
+              <Button variant="secondary" class="bg-white [--edge:#E3BE57]" onClick={() => updateHabit(habit.id, { noteSeen: true })}>
+                {t("habits.noteRead")}
+              </Button>
+            </section>
+          )}
+        </For>
+
         <For each={lists()}>
           {(habit) => <ItemTiles habit={habit} value={value(habit)} onChange={change(habit)} onOpen={() => open(habit)} />}
         </For>

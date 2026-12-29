@@ -450,3 +450,34 @@ test("a Nafahat user's Arabic history comes along on the first visit, and sirah 
   await page.reload()
   await expect.poll(() => asked).toEqual(["?since=2026-02-26"])
 })
+
+test("a note to yourself waits until the habit was kept up for a month", async ({ app, page, supabase }) => {
+  const words = "The hardest part is behind us."
+  await page.goto("/habits")
+  await startNew(app, page, "Read", "check")
+  const field = page.getByRole("textbox", { name: app.t("habits.note") })
+  await expect(field).toHaveAttribute("placeholder", app.t("habits.notePlaceholder"))
+  await field.fill(words)
+  await app.button("habits.save").click()
+  await expect.poll(() => supabase.tables.habits).toMatchObject([{ details: { note: words } }])
+  await expect(page.getByText(words)).toHaveCount(0)
+
+  // The 29 days before today were done; today makes 30
+  const habit_id = supabase.tables.habits[0].id
+  for (let i = 1; i < 30; i++) {
+    const day = new Date(Date.parse(TODAY) - i * 86_400_000).toISOString().slice(0, 10)
+    supabase.tables.habit_logs.push({ habit_id, user_id: UID, day, value: 1 })
+  }
+  await page.reload()
+  await expect(box(page, "Read")).toBeVisible()
+  await expect(page.getByText(words)).toHaveCount(0)
+  await box(page, "Read").click()
+  await expect(page.getByRole("heading", { name: app.t("habits.noteEarned", { name: "Read" }) })).toBeVisible()
+  await expect(page.getByText(words)).toBeVisible()
+
+  await app.button("habits.noteRead").click()
+  await expect(page.getByText(words)).toHaveCount(0)
+  await expect.poll(() => supabase.tables.habits).toMatchObject([{ details: { note: words, noteSeen: true } }])
+  await page.getByRole("button", { name: "Read", exact: true }).click()
+  await expect(page.getByRole("dialog").getByText(words)).toBeVisible()
+})

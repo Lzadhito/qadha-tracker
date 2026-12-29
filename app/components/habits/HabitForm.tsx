@@ -32,6 +32,7 @@ import {
   HABIT_KINDS,
   itemBits,
   MAX_ITEMS,
+  MAX_NOTE,
   startingChores,
   updateHabit,
   useHabitStore,
@@ -146,6 +147,7 @@ export function HabitForm(props: { habit?: Habit }) {
   const nameId = createUniqueId()
   const targetId = createUniqueId()
   const sinceId = createUniqueId()
+  const noteId = createUniqueId()
   onSettled(() => startHabitSync())
 
   const [name, setName] = createSignal(start?.name ?? "")
@@ -161,6 +163,7 @@ export function HabitForm(props: { habit?: Habit }) {
   // undefined: the usual way for the kind (chores once for all, the rest each their own)
   const [each, setEach] = createSignal<boolean | undefined>(start?.groupId ? !!start.each : undefined)
   const [who, setWho] = createSignal<Record<number, string>>(start?.who ?? {})
+  const [note, setNote] = createSignal(start?.note ?? "")
   // What was tapped in the live preview
   const [tried, setTried] = createSignal(0)
   const [together, setTogether] = createSignal(false)
@@ -193,6 +196,7 @@ export function HabitForm(props: { habit?: Habit }) {
     who: who(),
     groupId: groupId(),
     each: isEach(),
+    note: note(),
   })
   const ready = () =>
     !!name().trim() &&
@@ -471,6 +475,22 @@ export function HabitForm(props: { habit?: Habit }) {
             />
           </Show>
         </Show>
+        <Label for={noteId} class="mt-6 mb-1">
+          {t("habits.note")}
+        </Label>
+        <p id={`${noteId}-hint`} class="mb-2 text-[15px] text-muted-foreground">
+          {t("habits.noteHint")}
+        </p>
+        <textarea
+          id={noteId}
+          aria-describedby={`${noteId}-hint`}
+          class={cn(inputClass, "block h-auto resize-none py-2.5")}
+          rows="4"
+          maxlength={MAX_NOTE}
+          placeholder={t("habits.notePlaceholder")}
+          value={note()}
+          onInput={(e) => setNote(e.currentTarget.value)}
+        />
         <button
           type="button"
           disabled={!ready()}

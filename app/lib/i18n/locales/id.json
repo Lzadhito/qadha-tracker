@@ -348,6 +348,12 @@
       "sport": "Olahraga",
       "water": "Minum air"
     },
+    "note": "Pesan untuk dirimu, sebulan lagi",
+    "noteHint": "Opsional. Muncul setelah kamu konsisten selama sebulan.",
+    "notePlaceholder": "Kita sudah memulai perjalanan baru, dan bagian tersulitnya, yaitu memulai, sudah terlewati. Aku bangga sama kamu!",
+    "noteEarned": "Sebulan konsisten: {{name}}!",
+    "noteFromYou": "Pesan darimu untuk dirimu sendiri",
+    "noteRead": "Lanjutkan",
     "withWhom": "Dengan siapa?",
     "alone": "Sendiri",
     "invite": "Undang",

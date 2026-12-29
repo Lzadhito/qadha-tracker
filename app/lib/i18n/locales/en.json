@@ -350,6 +350,12 @@
       "sport": "Exercise",
       "water": "Drink water"
     },
+    "note": "A note to yourself, one month in",
+    "noteHint": "Optional. We'll show it to you once you've kept this up for a month.",
+    "notePlaceholder": "We've set out on a new journey, and the hardest part, starting, is already behind us. I'm proud of you!",
+    "noteEarned": "One month of {{name}}!",
+    "noteFromYou": "A note from you to yourself",
+    "noteRead": "Keep going",
     "withWhom": "With whom?",
     "alone": "Just me",
     "invite": "Invite",

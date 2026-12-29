@@ -7,11 +7,13 @@ import {
   cleanDays,
   currentHabits,
   dayProgress,
+  earnedNote,
   daysBetween,
   fullValue,
   habitOn,
   isDue,
   isDone,
+  keptForMonth,
   restartQuit,
   setValue,
   settlePending,
@@ -271,5 +273,49 @@ describe("saving a habit", () => {
     expect(since()).toBe("2026-02-01")
     restartQuit(id, "2026-01-01")
     expect(since()).toBe("2026-01-01")
+  })
+})
+
+describe("the note to yourself", () => {
+  const today = "2026-12-30"
+  // Done on the last `days` days, today included
+  const lastDays = (id: string, days: number, end = today) =>
+    store(Object.fromEntries(Array.from({ length: days }, (_, i) => [addDays(end, -i), { [id]: 1 }])))
+
+  it("is earned after 30 days without a miss", () => {
+    expect(keptForMonth(lastDays("a", 29), check, today)).toBe(false)
+    expect(keptForMonth(lastDays("a", 30), check, today)).toBe(true)
+    // Today is not over yet
+    expect(keptForMonth(lastDays("a", 30, "2026-12-29"), check, today)).toBe(true)
+    const missed = lastDays("a", 40)
+    delete missed.logs["2026-12-15"]
+    expect(keptForMonth(missed, check, today)).toBe(false)
+  })
+
+  it("counts a month, not 30 times, for a weekly habit", () => {
+    const mondays = (days: string[]) => store(Object.fromEntries(days.map((day) => [day, { c: 1 }])))
+    const all = ["2026-11-30", "2026-12-07", "2026-12-14", "2026-12-21", "2026-12-28"]
+    expect(keptForMonth(mondays(all), chores, "2026-12-28")).toBe(false)
+    expect(keptForMonth(mondays(all), chores, "2026-12-29")).toBe(true)
+    expect(keptForMonth(mondays(all.filter((day) => day !== "2026-12-14")), chores, "2026-12-29")).toBe(false)
+  })
+
+  it("counts the days free for a quit habit", () => {
+    const quit = (since: string): Habit => ({ id: "q", name: "Rokok", kind: "quit", since })
+    expect(keptForMonth(store({}), quit("2026-12-01"), today)).toBe(false)
+    expect(keptForMonth(store({}), quit("2026-11-30"), today)).toBe(true)
+  })
+
+  it("stays once read, also after a miss, and goes when it is emptied", () => {
+    const { id } = addHabit({ name: "Baca", kind: "check", note: "  Bangga!  " }, today)
+    const get = () => currentHabits().habits.find((h) => h.id === id)!
+    expect(get().note).toBe("Bangga!")
+    expect(earnedNote(currentHabits(), get(), today)).toBeUndefined()
+    updateHabit(id, { noteSeen: true }, today)
+    updateHabit(id, { name: "Baca buku" }, today)
+    expect(earnedNote(currentHabits(), get(), today)).toBe("Bangga!")
+    updateHabit(id, { note: " " }, today)
+    expect(get()).not.toHaveProperty("note")
+    expect(get()).not.toHaveProperty("noteSeen")
   })
 })

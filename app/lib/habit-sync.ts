@@ -37,7 +37,7 @@ interface HabitRow {
   weekdays: number[]
   user_id: string
   group_id: string | null
-  details: Pick<Habit, "unit" | "items" | "bits" | "link" | "chores" | "who" | "each" | "past">
+  details: Pick<Habit, "unit" | "items" | "bits" | "link" | "chores" | "who" | "each" | "note" | "noteSeen" | "past">
 }
 
 interface GroupRow {
@@ -90,6 +90,8 @@ function eachOn(habits: Habit[]) {
 export function fromRows({ habits, logs, memberLogs = [], groups = [], members = [] }: Rows, uid = ""): HabitStore {
   const out: HabitStore = { habits: [], logs: {}, groups: [], others: {} }
   for (const h of habits) {
+    // Only for the member who wrote it
+    const { note, noteSeen, ...details } = h.details
     out.habits.push({
       id: h.id,
       name: h.name,
@@ -99,7 +101,8 @@ export function fromRows({ habits, logs, memberLogs = [], groups = [], members =
       ...(h.target != null ? { target: h.target } : {}),
       ...(h.since != null ? { since: h.since } : {}),
       ...(h.kind === "tasks" || h.weekdays.length > 0 ? { weekdays: h.weekdays } : {}),
-      ...h.details,
+      ...details,
+      ...(note && h.user_id === uid ? { note, ...(noteSeen ? { noteSeen } : {}) } : {}),
     })
   }
   const isEach = eachOn(out.habits)
@@ -329,7 +332,7 @@ function habitRow(h: Habit, uid: string) {
     since: h.since ?? null,
     weekdays: h.weekdays ?? [],
     group_id: h.groupId ?? null,
-    details: { unit: h.unit, items: h.items, bits: h.bits, link: h.link, chores: h.chores, who: h.who, each: h.each, past: h.past },
+    details: { unit: h.unit, items: h.items, bits: h.bits, link: h.link, chores: h.chores, who: h.who, each: h.each, note: h.note, noteSeen: h.noteSeen, past: h.past },
   }
 }
 

@@ -6,7 +6,7 @@ import { ConfirmButton } from "~/components/ui/confirm-dialog"
 import { Field } from "~/components/ui/field"
 import { Sheet } from "~/components/ui/sheet"
 import { createGroup, joinGroup, saveMemberName } from "~/lib/habit-sync"
-import { cleanDays, removeHabit, streakOf, type Habit, type HabitGroup, type HabitStore } from "~/lib/habits"
+import { cleanDays, earnedNote, removeHabit, streakOf, type Habit, type HabitGroup, type HabitStore } from "~/lib/habits"
 import { t } from "~/lib/i18n"
 import { getLocalProfile } from "~/lib/local-profile"
 import { cn } from "~/lib/utils"
@@ -34,6 +34,14 @@ export function HabitSheet(props: {
               {(group) => <p class="text-[15px]">{t("habits.sharedBy", { group: group().name })}</p>}
             </Show>
             <Show when={(habit().ownerId ?? props.me) === props.me}>
+              <Show when={earnedNote(props.store, habit(), props.today)}>
+                {(note) => (
+                  <div class="rounded-[18px] bg-[#FFEDB3] px-4 py-3">
+                    <p class="text-sm font-semibold">{t("habits.noteFromYou")}</p>
+                    <p class="mt-1 break-words whitespace-pre-line">{note()}</p>
+                  </div>
+                )}
+              </Show>
               <a href={`/habits/${habit().id}/edit`} class={cn(buttonVariants({ variant: "secondary" }), "w-full")}>
                 <Pencil />
                 {t("habits.edit")}

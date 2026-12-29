@@ -37,6 +37,9 @@ export interface Habit {
   ownerId?: string
   // shared: true = every member does it themselves; otherwise once is enough for the whole group
   each?: boolean
+  // The owner's words to themselves, shown after a month of keeping the habit up; noteSeen once read
+  note?: string
+  noteSeen?: boolean
   // What the habit asked for before it was edited, oldest first
   past?: PastRules[]
 }
@@ -51,6 +54,8 @@ export interface PastRules extends Pick<Habit, "target" | "bits" | "weekdays" | 
 const MAX_PAST = 20
 
 export const MAX_ITEMS = 10
+export const MAX_NOTE = 280
+const NOTE_DAYS = 30
 
 export interface HabitMember {
   id: string
@@ -297,26 +302,45 @@ export function valueOn(s: HabitStore, dateKey: string, habitId: string): number
   return s.logs[dateKey]?.[habitId] ?? 0
 }
 
-// Consecutive due days done, ending today. Today does not break a streak until it is over,
-// so a day still in progress counts from yesterday.
-export function streakOf(s: HabitStore, habit: Habit, today: string): number {
+// Consecutive due days done, ending today, and the first of them. Today does not break a streak
+// until it is over, so a day still in progress counts from yesterday.
+function streak(s: HabitStore, habit: Habit, today: string): { count: number; first?: string; end: string } {
   const doneOn = (dateKey: string) => isDone(habitOn(habit, dateKey), valueOn(s, dateKey, habit.id))
   let count = 0
-  let day = today
-  if (!doneOn(today) && isDue(habit, today)) day = addDays(today, -1)
+  let first: string | undefined
+  const end = !doneOn(today) && isDue(habit, today) ? addDays(today, -1) : today
+  let day = end
   for (let i = 0; i < 366; i++) {
     if (countsOn(s, habit, day)) {
       if (!doneOn(day)) break
       count++
+      first = day
     }
     day = addDays(day, -1)
   }
-  return count
+  return { count, first, end }
+}
+
+export function streakOf(s: HabitStore, habit: Habit, today: string): number {
+  return streak(s, habit, today).count
 }
 
 // Days since the streak started; 0 on the day it started.
 export function cleanDays(habit: Habit, today: string): number {
   return habit.since ? Math.max(0, daysBetween(habit.since, today)) : 0
+}
+
+// Whether the habit was kept up for a month: 30 days in which no due day was missed, however few of
+// them were due.
+export function keptForMonth(s: HabitStore, habit: Habit, today: string): boolean {
+  if (habit.kind === "quit") return cleanDays(habit, today) >= NOTE_DAYS
+  const { first, end } = streak(s, habit, today)
+  return !!first && daysBetween(first, end) + 1 >= NOTE_DAYS
+}
+
+// The note, once it was earned. A streak that breaks later does not hide it again.
+export function earnedNote(s: HabitStore, habit: Habit, today: string): string | undefined {
+  return habit.note && (habit.noteSeen || keptForMonth(s, habit, today)) ? habit.note : undefined
 }
 
 // In `bits`, -1 is an item that has none yet.
@@ -345,6 +369,7 @@ function tidy(input: NewHabit, today: string, taken: number[] = []): NewHabit {
   const items = rows.map((row) => row.text)
   const bits = assignBits(rows.map((row) => row.bit), taken)
   const unit = input.unit?.trim()
+  const note = input.note?.trim()
   const chores = Object.fromEntries(
     Object.entries(input.chores ?? {}).flatMap(([day, text]) => (text.trim() ? [[day, text.trim()]] : []))
   )
@@ -367,6 +392,7 @@ function tidy(input: NewHabit, today: string, taken: number[] = []): NewHabit {
         : {}),
     ...(groupId ? { groupId } : {}),
     ...(groupId && input.each && kind !== "quit" ? { each: true } : {}),
+    ...(note ? { note, ...(input.noteSeen ? { noteSeen: true } : {}) } : {}),
   }
 }
 
