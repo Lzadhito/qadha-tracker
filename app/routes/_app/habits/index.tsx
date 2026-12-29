@@ -30,6 +30,9 @@ import { cn } from "~/lib/utils"
 import { weekdayName } from "~/lib/weekdays"
 import { wibDateKey } from "~/lib/wib"
 
+// Each habit sits on its own surface, so one row can't be mistaken for the next.
+const ROW_CARD = "rounded-[14px] bg-muted px-3.5 py-1.5"
+
 function startAgain(habit: Habit, today: string) {
   const before = habit.since
   restartQuit(habit.id, today)
@@ -181,16 +184,20 @@ export default function Habits() {
         </Show>
 
         <Show when={checks().length > 0}>
-          <div>
+          <div class="space-y-1.5">
             <For each={checks()}>
-              {(habit) => <CheckRow habit={habit} value={value(habit)} onChange={change(habit)} onOpen={() => open(habit)} />}
+              {(habit) => (
+                <div class={ROW_CARD}>
+                  <CheckRow habit={habit} value={value(habit)} onChange={change(habit)} onOpen={() => open(habit)} />
+                </div>
+              )}
             </For>
           </div>
         </Show>
 
         <For each={tasks()}>
           {(habit) => (
-            <section>
+            <section class={ROW_CARD}>
               <div class="flex items-baseline justify-between gap-3">
                 <HabitName name={habit.name} onOpen={() => open(habit)} />
                 <Show when={isMine(habit)}>
@@ -233,6 +240,7 @@ export default function Habits() {
         <Show when={resting().length > 0}>
           <section>
             <p class="text-sm font-semibold text-muted-foreground">{t("habits.notToday")}</p>
+            <div class="divide-y">
             <For each={resting()}>
               {(habit) => (
                 <div class="flex min-h-11 items-center justify-between gap-3 text-muted-foreground">
@@ -241,6 +249,7 @@ export default function Habits() {
                 </div>
               )}
             </For>
+            </div>
           </section>
         </Show>
 
