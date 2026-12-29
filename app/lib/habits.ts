@@ -7,6 +7,9 @@ import { wibDateKey } from "~/lib/wib"
 export const HABIT_KINDS = ["check", "count", "quit", "tasks"] as const
 export type HabitKind = (typeof HABIT_KINDS)[number]
 
+// What another app can fill in: workouts in Side Quest, Arabic words and sirah in Nafahat.
+export type HabitLink = "workout" | "arabic" | "sirah"
+
 export interface Habit {
   id: string
   name: string
@@ -20,6 +23,8 @@ export interface Habit {
   // The bit of each item, once a list was edited; missing = the item's place in the list. An item
   // keeps its bit when others are removed, so a day's marks stay with the right items.
   bits?: number[]
+  // check without items: the activity in another app that marks the day (see habit-links.ts)
+  link?: HabitLink
   // quit: dateKey the streak started (WIB)
   since?: string
   // Days it is due: 0 = Sunday .. 6 = Saturday (WIB). Missing or empty = every day, except for tasks.
@@ -346,6 +351,7 @@ function tidy(input: NewHabit, today: string, taken: number[] = []): NewHabit {
     ...(kind === "count" && unit ? { unit } : {}),
     ...(kind === "check" && items.length > 0 ? { items } : {}),
     ...(kind === "check" && bits.some((bit, i) => bit !== i) ? { bits } : {}),
+    ...(kind === "check" && items.length === 0 && input.link ? { link: input.link } : {}),
     ...(kind === "quit" ? { since: input.since && input.since < today ? input.since : today } : {}),
     ...(kind === "tasks"
       ? Object.keys(chores).length > 0
@@ -418,6 +424,19 @@ export function setValue(dateKey: string, habitId: string, value: number) {
   const s = current
   const day = { ...s.logs[dateKey], [habitId]: Math.max(0, value) }
   commit({ ...s, logs: { ...s.logs, [dateKey]: day } }, `log:${dateKey}:${habitId}`)
+}
+
+// Marks days another app reports as done. A day that already has a value here keeps it, also when it
+// was unticked by hand.
+export function fillDays(habitId: string, days: string[]) {
+  const s = current
+  const habit = s.habits.find((h) => h.id === habitId)
+  if (!habit) return
+  const open = days.filter((day) => s.logs[day]?.[habitId] === undefined && isDue(habit, day))
+  if (open.length === 0) return
+  const logs = { ...s.logs }
+  for (const day of open) logs[day] = { ...logs[day], [habitId]: fullValue(habit) }
+  commit({ ...s, logs }, ...open.map((day) => `log:${day}:${habitId}`))
 }
 
 // A slip on a quit habit: the count starts again from today, or from `since` to take that back.

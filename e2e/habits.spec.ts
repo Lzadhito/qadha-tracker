@@ -341,3 +341,43 @@ test("only the member who made a shared habit can edit it", async ({ app, page, 
   await page.goto("/habits/s1/edit")
   await expect(page.getByRole("textbox")).toHaveCount(0)
 })
+
+test("a linked habit ticks itself from the other app, and stays unticked once undone", async ({ app, page, context, supabase }) => {
+  const asked: string[] = []
+  await context.route("https://nafahat.lzadhito.com/api/istiqamah**", (route) => {
+    const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization" }
+    if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers })
+    asked.push(route.request().headers().authorization)
+    return route.fulfill({ status: 200, headers, contentType: "application/json", body: JSON.stringify({ arabic: [TODAY], sirah: [] }) })
+  })
+  await page.goto("/habits")
+  await page.getByRole("link", { name: app.t("habits.add") }).click()
+  await app.button("habits.presets.arabic").click()
+  await app.button("habits.next").click()
+  await expect(page.getByText(app.t("habits.linked", { app: "Nafahat" }))).toBeVisible()
+  await app.button("habits.save").click()
+  await expect(page.getByRole("link", { name: app.t("habits.openApp", { app: "Nafahat" }) })).toHaveAttribute("href", /nafahat\.lzadhito\.com\/#\/kata/)
+
+  const name = app.t("habits.presets.arabic")
+  await page.reload()
+  await expect(box(page, name)).toBeChecked()
+  expect(asked[0]).toMatch(/^Bearer /)
+  await expect.poll(() => supabase.tables.habit_logs).toMatchObject([{ day: TODAY, value: 1 }])
+  expect(supabase.tables.habits).toMatchObject([{ details: { link: "arabic" } }])
+
+  await box(page, name).click()
+  await expect.poll(() => supabase.tables.habit_logs).toMatchObject([{ day: TODAY, value: 0 }])
+  const before = asked.length
+  await page.reload()
+  await expect.poll(() => asked.length).toBeGreaterThan(before)
+  await expect(box(page, name)).not.toBeChecked()
+})
+
+test("the workout habit asks Side Quest", async ({ app, page, context, supabase }) => {
+  await context.route("https://sidequest.stub/**", (route) =>
+    route.fulfill({ status: 200, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization" }, contentType: "application/json", body: JSON.stringify({ workout: [TODAY] }) })
+  )
+  supabase.tables.habits.push(habit("w", "Lift", { details: { link: "workout" } }))
+  await page.goto("/habits")
+  await expect(box(page, "Lift")).toBeChecked()
+})

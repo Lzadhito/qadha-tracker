@@ -14,6 +14,18 @@ A web app for Muslims to track and manage missed (*qadha*) prayers and Ramadan f
 - **ETA estimate** — shows how many days/months/years of qadha remain
 - **Offline-capable PWA** — installable on mobile
 
+## Habits filled in by other apps
+
+Three suggested habits tick themselves (`app/lib/habit-links.ts`). They can still be ticked by hand, and a day you untick stays that way.
+
+| Habit | Done on a day with | Needs |
+|---|---|---|
+| Workout | a finished session or class in Side Quest | `VITE_SIDE_QUEST_DAYS_URL`, and Side Quest's `workout-days` function |
+| Learn Arabic | a finished vocabulary lesson in Nafahat | `ISTIQAMAH_SUPABASE_URL` and `ISTIQAMAH_SUPABASE_ANON_KEY` in Nafahat |
+| Learn sirah | a sirah letter finished for the first time in Nafahat | the same |
+
+The other app receives this app's access token, checks it with this Supabase project and looks the person up by their Google email. It answers with dates only. If a habit is shared with a group, its members see those days like any other mark.
+
 ## Tech Stack
 
 | Layer | Library |

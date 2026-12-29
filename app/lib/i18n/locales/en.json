@@ -325,7 +325,19 @@
       "bathroom": "Bathroom",
       "yard": "Backyard"
     },
+    "openApp": "Open {{app}}",
+    "linked": "Connected to {{app}}",
+    "linkHint": {
+      "workout": "Ticks itself when you finish a workout on one of its days.",
+      "arabic": "Ticks itself on days you finish a vocabulary lesson.",
+      "sirah": "Ticks itself on days you finish a new sirah letter."
+    },
+    "sameAccount": "Use the same Google account in both apps.",
+    "unlink": "Disconnect",
     "presets": {
+      "workout": "Workout",
+      "arabic": "Learn Arabic",
+      "sirah": "Learn sirah",
       "prayer": "Prayer on time",
       "book": "Read a book",
       "fast": "Sunnah fast",

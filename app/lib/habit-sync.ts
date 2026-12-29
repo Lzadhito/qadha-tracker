@@ -13,6 +13,7 @@ import {
   type HabitLogs,
   type HabitStore,
 } from "~/lib/habits"
+import { pullLinkedDays } from "~/lib/habit-links"
 import { wibDateKey } from "~/lib/wib"
 
 // Keeps the habit tracker on this device and in Supabase the same. Every change is saved here first
@@ -36,7 +37,7 @@ interface HabitRow {
   weekdays: number[]
   user_id: string
   group_id: string | null
-  details: Pick<Habit, "unit" | "items" | "bits" | "chores" | "who" | "each" | "past">
+  details: Pick<Habit, "unit" | "items" | "bits" | "link" | "chores" | "who" | "each" | "past">
 }
 
 interface GroupRow {
@@ -144,16 +145,22 @@ export function startHabitSync(): () => void {
   const uid = readStoredSession()?.user.id
   if (uid) claimHabits(uid)
   const run = () => {
-    syncHabits().catch(() => {
-      // offline or Supabase paused: the changes stay pending
-    })
+    // After the sync, so a day unticked on another phone is known and stays that way.
+    syncHabits()
+      .then(pullLinkedDays)
+      .catch(() => {
+        // offline or Supabase paused: the changes stay pending
+      })
+  }
+  const push = () => {
+    syncHabits().catch(() => {})
   }
   const onVisible = () => {
     if (document.visibilityState === "visible") run()
   }
   onHabitsChanged(() => {
     clearTimeout(timer)
-    timer = setTimeout(run, PUSH_DELAY_MS)
+    timer = setTimeout(push, PUSH_DELAY_MS)
   })
   window.addEventListener("online", run)
   document.addEventListener("visibilitychange", onVisible)
@@ -322,7 +329,7 @@ function habitRow(h: Habit, uid: string) {
     since: h.since ?? null,
     weekdays: h.weekdays ?? [],
     group_id: h.groupId ?? null,
-    details: { unit: h.unit, items: h.items, bits: h.bits, chores: h.chores, who: h.who, each: h.each, past: h.past },
+    details: { unit: h.unit, items: h.items, bits: h.bits, link: h.link, chores: h.chores, who: h.who, each: h.each, past: h.past },
   }
 }
 

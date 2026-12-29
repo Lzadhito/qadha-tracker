@@ -323,7 +323,19 @@
       "bathroom": "Kamar mandi",
       "yard": "Halaman"
     },
+    "openApp": "Buka {{app}}",
+    "linked": "Terhubung ke {{app}}",
+    "linkHint": {
+      "workout": "Tercentang sendiri kalau kamu selesai latihan di hari yang dipilih.",
+      "arabic": "Tercentang sendiri di hari kamu selesai satu pelajaran mufradat.",
+      "sirah": "Tercentang sendiri di hari kamu selesai satu surat sirah baru."
+    },
+    "sameAccount": "Pakai akun Google yang sama di kedua aplikasi.",
+    "unlink": "Putuskan",
     "presets": {
+      "workout": "Workout",
+      "arabic": "Belajar bahasa Arab",
+      "sirah": "Belajar sirah",
       "prayer": "Shalat tepat waktu",
       "book": "Baca buku",
       "fast": "Puasa sunnah",
