@@ -353,7 +353,23 @@
       "bathroom": "Kamar mandi",
       "yard": "Halaman"
     },
+    "openApp": "Buka {{app}}",
+    "broughtIn": "{{name}} ditambahkan",
+    "broughtInHint": "Hari-hari sebelumnya dari {{app}} juga ikut. Bisa dihapus kapan saja.",
+    "activity": {
+      "mufradat": "Mufradat",
+      "sirah": "Sirah"
+    },
+    "linked": "Terhubung ke {{app}}",
+    "linkHint": {
+      "workout": "Tercentang dari Side Quest kalau kamu selesai latihan, termasuk hari libur. Tidak bisa dicentang manual.",
+      "nafahat": "Tercentang dari Nafahat kalau kamu selesai satu pelajaran mufradat atau satu surat sirah baru. Tidak bisa dicentang manual."
+    },
+    "sameAccount": "Pakai akun Google yang sama di kedua aplikasi.",
+    "unlink": "Putuskan",
     "presets": {
+      "workout": "Workout",
+      "nafahat": "Belajar Islam di Nafahat",
       "prayer": "Shalat tepat waktu",
       "book": "Baca buku",
       "fast": "Puasa sunnah",

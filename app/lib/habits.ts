@@ -7,6 +7,17 @@ import { wibDateKey } from "~/lib/wib"
 export const HABIT_KINDS = ["check", "count", "quit", "tasks"] as const
 export type HabitKind = (typeof HABIT_KINDS)[number]
 
+// What another app fills in: workouts in Side Quest, vocabulary and sirah in Nafahat.
+export type HabitLink = "workout" | "nafahat"
+// Nafahat had a habit for each at first. joinLearning() turns those into the one there is now.
+type OldLink = "arabic" | "sirah"
+const isOldLink = (link: Habit["link"]): link is OldLink => link === "arabic" || link === "sirah"
+const OLD_LEARNING_NAMES = ["Learn Arabic", "Learn sirah", "Belajar bahasa Arab", "Belajar sirah"]
+
+export function linkOf(habit: Pick<Habit, "link">): HabitLink | undefined {
+  return isOldLink(habit.link) ? "nafahat" : habit.link
+}
+
 export interface Habit {
   id: string
   name: string
@@ -20,6 +31,8 @@ export interface Habit {
   // The bit of each item, once a list was edited; missing = the item's place in the list. An item
   // keeps its bit when others are removed, so a day's marks stay with the right items.
   bits?: number[]
+  // check without items: the app that marks the days, which cannot be done by hand (see habit-links.ts)
+  link?: HabitLink | OldLink
   // quit: dateKey the streak started (WIB)
   since?: string
   // Days it is due: 0 = Sunday .. 6 = Saturday (WIB). Missing or empty = every day, except for tasks.
@@ -231,6 +244,11 @@ export function isDue(habit: Habit, dateKey: string): boolean {
   return days.includes(weekdayOf(dateKey))
 }
 
+// Whether a day counts for a habit: it is due, or another app reported it done on a day off.
+export function countsOn(s: HabitStore, habit: Habit, dateKey: string): boolean {
+  return isDue(habit, dateKey) || (!!habit.link && valueOn(s, dateKey, habit.id) > 0)
+}
+
 export function itemBits(habit: Pick<Habit, "items" | "bits">): number[] {
   return habit.bits ?? (habit.items ?? []).map((_, index) => index)
 }
@@ -266,7 +284,7 @@ export function fullValue(habit: Habit): number {
 
 // 0 to 1 over everything due that day; undefined when nothing is.
 export function dayProgress(s: HabitStore, dateKey: string): number | undefined {
-  const due = s.habits.filter((h) => h.kind !== "quit" && isDue(h, dateKey))
+  const due = s.habits.filter((h) => h.kind !== "quit" && countsOn(s, h, dateKey))
   if (due.length === 0) return undefined
   const parts = due.map((h) => {
     const { done, of } = amountOf(habitOn(h, dateKey), valueOn(s, dateKey, h.id))
@@ -297,7 +315,7 @@ export function streakOf(s: HabitStore, habit: Habit, today: string): number {
   let day = today
   if (!doneOn(today) && isDue(habit, today)) day = addDays(today, -1)
   for (let i = 0; i < 366; i++) {
-    if (isDue(habit, day)) {
+    if (countsOn(s, habit, day)) {
       if (!doneOn(day)) break
       count++
     }
@@ -348,6 +366,7 @@ function tidy(input: NewHabit, today: string, taken: number[] = []): NewHabit {
     ...(kind === "count" && unit ? { unit } : {}),
     ...(kind === "check" && items.length > 0 ? { items } : {}),
     ...(kind === "check" && bits.some((bit, i) => bit !== i) ? { bits } : {}),
+    ...(kind === "check" && items.length === 0 && input.link ? { link: input.link } : {}),
     ...(kind === "quit" ? { since: input.since && input.since < today ? input.since : today } : {}),
     ...(kind === "tasks"
       ? Object.keys(chores).length > 0
@@ -361,8 +380,8 @@ function tidy(input: NewHabit, today: string, taken: number[] = []): NewHabit {
   }
 }
 
-export function addHabit(input: NewHabit, today = wibDateKey()): Habit {
-  const habit: Habit = { id: crypto.randomUUID(), ...tidy(input, today) }
+export function addHabit(input: NewHabit, today = wibDateKey(), id: string = crypto.randomUUID()): Habit {
+  const habit: Habit = { id, ...tidy(input, today) }
   commit({ ...current, habits: [...current.habits, habit] }, `habit:${habit.id}`)
   return habit
 }
@@ -420,6 +439,48 @@ export function setValue(dateKey: string, habitId: string, value: number) {
   const s = current
   const day = { ...s.logs[dateKey], [habitId]: Math.max(0, value) }
   commit({ ...s, logs: { ...s.logs, [dateKey]: day } }, `log:${dateKey}:${habitId}`)
+}
+
+// Marks days another app reports as done, days off included.
+export function fillDays(habitId: string, days: string[]) {
+  const s = current
+  const habit = s.habits.find((h) => h.id === habitId)
+  if (!habit) return
+  const open = days.filter((day) => !isDone(habit, valueOn(s, day, habitId)))
+  if (open.length === 0) return
+  const logs = { ...s.logs }
+  for (const day of open) logs[day] = { ...logs[day], [habitId]: fullValue(habit) }
+  commit({ ...s, logs }, ...open.map((day) => `log:${day}:${habitId}`))
+}
+
+// Makes one habit called `name` of this user's own Arabic and sirah habits, done on every day that
+// either was. One shared with a group stays apart, because its members see it.
+export function joinLearning(uid: string, name: string) {
+  const s = current
+  const old = s.habits.filter((h) => isOldLink(h.link) && (h.ownerId ?? uid) === uid)
+  if (old.length === 0) return
+  const [kept, ...rest] = old.filter((h) => !h.groupId)
+  const gone = new Set(rest.map((h) => h.id))
+  const logs = { ...s.logs }
+  const moved: string[] = []
+  for (const day of Object.keys(s.logs)) {
+    if (!kept || valueOn(s, day, kept.id) > 0 || !rest.some((h) => valueOn(s, day, h.id) > 0)) continue
+    logs[day] = { ...logs[day], [kept.id]: 1 }
+    moved.push(`log:${day}:${kept.id}`)
+  }
+  const left = old.filter((h) => !gone.has(h.id))
+  const habits = s.habits
+    .filter((h) => !gone.has(h.id))
+    .map((h): Habit =>
+      left.includes(h) ? { ...h, link: "nafahat", name: OLD_LEARNING_NAMES.includes(h.name) ? name : h.name } : h
+    )
+  const pending = Object.fromEntries(Object.entries(s.pending ?? {}).filter(([key]) => !gone.has(key.split(":").at(-1)!)))
+  commit(
+    { ...s, habits, logs: rest.reduce((all, h) => withoutHabit(all, h.id), logs), pending },
+    ...left.map((h) => `habit:${h.id}`),
+    ...moved,
+    ...rest.map((h) => `gone:${h.id}`)
+  )
 }
 
 // A slip on a quit habit: the count starts again from today, or from `since` to take that back.

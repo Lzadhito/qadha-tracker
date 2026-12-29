@@ -10,6 +10,7 @@ import { Button, buttonVariants } from "~/components/ui/button"
 import { startHabitSync } from "~/lib/habit-sync"
 import {
   cleanDays,
+  countsOn,
   isDone,
   isDue,
   restartQuit,
@@ -35,7 +36,7 @@ function startAgain(habit: Habit, today: string) {
 
 // The sky at the top: the first "free from" habit's days, or else how much of today is done.
 function Hero(props: { quit?: Habit; mine: boolean; store: HabitStore; today: string; onOpen: (habit: Habit) => void }) {
-  const due = () => props.store.habits.filter((h) => h.kind !== "quit" && isDue(h, props.today))
+  const due = () => props.store.habits.filter((h) => h.kind !== "quit" && countsOn(props.store, h, props.today))
   const done = () => due().filter((h) => isDone(h, valueOn(props.store, props.today, h.id)))
   return (
     <header class="relative h-[206px] overflow-hidden">
@@ -119,12 +120,12 @@ export default function Habits() {
   const open = (habit: Habit) => setOpenId(habit.id)
 
   const quits = () => store().habits.filter((h) => h.kind === "quit")
-  const due = () => store().habits.filter((h) => h.kind !== "quit" && h.kind !== "tasks" && isDue(h, today()))
+  const due = () => store().habits.filter((h) => h.kind !== "quit" && h.kind !== "tasks" && countsOn(store(), h, today()))
   const lists = () => due().filter((h) => h.items?.length)
   const checks = () => due().filter((h) => h.kind === "check" && !h.items?.length)
   const counts = () => due().filter((h) => h.kind === "count")
   const tasks = () => store().habits.filter((h) => h.kind === "tasks")
-  const resting = () => store().habits.filter((h) => h.kind !== "quit" && h.kind !== "tasks" && !isDue(h, today()))
+  const resting = () => store().habits.filter((h) => h.kind !== "quit" && h.kind !== "tasks" && !countsOn(store(), h, today()))
   // An odd card out takes the full width.
   const isWide = (index: number) => index === counts().length - 1 && index % 2 === 0
 
