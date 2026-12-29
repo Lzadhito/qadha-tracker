@@ -3,7 +3,7 @@ import { For, Show } from "solid-js"
 import { ExternalLink } from "@lucide/solid"
 import { SKY } from "~/components/prayer/sky"
 import { LINKS } from "~/lib/habit-links"
-import { amountOf, choreOn, fullValue, isDone, isItemDone, itemBits, toggleItem, type Habit } from "~/lib/habits"
+import { amountOf, choreOn, fullValue, isDone, isItemDone, itemBits, linkOf, toggleItem, type Habit } from "~/lib/habits"
 import { t } from "~/lib/i18n"
 import { PRAYERS } from "~/lib/queries/use-remaining"
 import { cn } from "~/lib/utils"
@@ -122,7 +122,10 @@ export function ItemTiles(props: HabitDay & { onOpen?: () => void }) {
 }
 
 export function CheckRow(props: HabitDay & { onOpen?: () => void; note?: JSX.Element }) {
-  const link = () => (props.habit.link ? LINKS[props.habit.link] : undefined)
+  const link = () => {
+    const key = linkOf(props.habit)
+    return key && LINKS[key]
+  }
   return (
     <div class="flex min-h-12 items-center justify-between gap-3">
       <div class="min-w-0">
@@ -130,21 +133,28 @@ export function CheckRow(props: HabitDay & { onOpen?: () => void; note?: JSX.Ele
         {props.note}
         <Show when={link()}>
           {(link) => (
-            <a
-              href={link().open}
-              target="_blank"
-              rel="noopener"
-              class={cn("relative inline-flex items-center gap-1 rounded-md text-sm font-semibold text-secondary-foreground after:absolute after:-inset-x-1 after:-inset-y-1.5", focusRing)}
-            >
-              {t("habits.openApp", { app: link().app })}
-              <ExternalLink class="size-3.5" aria-hidden="true" />
-            </a>
+            <span class="flex flex-wrap gap-x-4">
+              <For each={link().open}>
+                {(open) => (
+                  <a
+                    href={open.url}
+                    target="_blank"
+                    rel="noopener"
+                    class={cn("relative inline-flex items-center gap-1 rounded-md text-sm font-semibold text-secondary-foreground after:absolute after:-inset-x-1 after:-inset-y-1.5", focusRing)}
+                  >
+                    {open.label ? t(`habits.activity.${open.label}`) : t("habits.openApp", { app: link().app })}
+                    <ExternalLink class="size-3.5" aria-hidden="true" />
+                  </a>
+                )}
+              </For>
+            </span>
           )}
         </Show>
       </div>
       <TickButton
         checked={isDone(props.habit, props.value)}
         label={props.habit.name}
+        disabled={!!link()}
         onChange={(checked) => props.onChange(checked ? fullValue(props.habit) : 0)}
       />
     </div>

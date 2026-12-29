@@ -38,7 +38,8 @@ export function Label(props: { for?: string; id?: string; class?: string; childr
   )
 }
 
-function Box(props: { checked: boolean; small?: boolean; class?: string }) {
+// Flat grey when it cannot be tapped
+function Box(props: { checked: boolean; small?: boolean; disabled?: boolean; class?: string }) {
   return (
     <span
       aria-hidden="true"
@@ -47,7 +48,9 @@ function Box(props: { checked: boolean; small?: boolean; class?: string }) {
         props.small ? "size-[18px] rounded-[6px]" : "size-7 rounded-[10px]",
         props.checked
           ? "bg-primary text-white"
-          : cn("bg-white shadow-[inset_0_0_0_2px_#7DBB8D]", !props.small && "shadow-[inset_0_0_0_2px_#7DBB8D,0_3px_0_#A9D3B1]"),
+          : props.disabled
+            ? "bg-muted shadow-[inset_0_0_0_2px_#C9DCCF]"
+            : cn("bg-white shadow-[inset_0_0_0_2px_#7DBB8D]", !props.small && "shadow-[inset_0_0_0_2px_#7DBB8D,0_3px_0_#A9D3B1]"),
         props.class
       )}
     >
@@ -72,7 +75,7 @@ export function TickButton(props: { checked: boolean; label: string; disabled?: 
       onClick={() => props.onChange(!props.checked)}
       class={cn("-m-2 grid size-11 shrink-0 cursor-pointer place-items-center rounded-lg disabled:cursor-default", focusRing)}
     >
-      <Box checked={props.checked} />
+      <Box checked={props.checked} disabled={props.disabled} />
     </button>
   )
 }

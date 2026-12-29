@@ -1,4 +1,4 @@
-import { addDays, addHabit, currentHabits, fillDays, type Habit, type HabitLink } from "~/lib/habits"
+import { addDays, addHabit, currentHabits, fillDays, joinLearning, linkOf, type Habit, type HabitLink } from "~/lib/habits"
 import { t } from "~/lib/i18n"
 import { getSupabase, readStoredSession } from "~/lib/supabase"
 import { wibDateKey } from "~/lib/wib"
@@ -14,20 +14,36 @@ const NAFAHAT_DAYS = "https://nafahat.lzadhito.com/api/istiqamah"
 
 interface LinkInfo {
   app: string
-  open: string
-  // Answers GET ?since=yyyy-MM-dd with { <link>: [days] }; everything there is without `since`
+  // Where to do it. `label` names the activity when there is a choice (habits.activity.*).
+  open: { url: string; label?: string }[]
+  // Answers GET ?since=yyyy-MM-dd with { <key>: [days] }; everything there is without `since`
   days?: string
+  // The keys of the answer. Either one makes the day done.
+  keys: string[]
   // The days it is due when added; missing = every day
   weekdays?: number[]
 }
 
 export const LINKS: Record<HabitLink, LinkInfo> = {
-  workout: { app: "Side Quest", open: "https://sidequest.lzadhito.com/today", days: SIDE_QUEST_DAYS, weekdays: [1, 3, 5] },
-  arabic: { app: "Nafahat", open: "https://nafahat.lzadhito.com/#/kata/belajar/lanjut", days: NAFAHAT_DAYS },
-  sirah: { app: "Nafahat", open: "https://nafahat.lzadhito.com/#/sirah", days: NAFAHAT_DAYS },
+  workout: {
+    app: "Side Quest",
+    open: [{ url: "https://sidequest.lzadhito.com/today" }],
+    days: SIDE_QUEST_DAYS,
+    keys: ["workout"],
+    weekdays: [1, 3, 5],
+  },
+  nafahat: {
+    app: "Nafahat",
+    open: [
+      { url: "https://nafahat.lzadhito.com/#/kata/belajar/lanjut", label: "mufradat" },
+      { url: "https://nafahat.lzadhito.com/#/sirah", label: "sirah" },
+    ],
+    days: NAFAHAT_DAYS,
+    keys: ["arabic", "sirah"],
+  },
 }
 
-type LinkedDays = Partial<Record<HabitLink, string[]>>
+type LinkedDays = Record<string, string[] | undefined>
 
 // Far enough back for something done offline and sent days later.
 const DAYS_BACK = 14
@@ -51,6 +67,7 @@ async function pull(sync: () => Promise<void>): Promise<void> {
   const session = data.session
   if (!session) return
   const uid = session.user.id
+  joinLearning(uid, t("habits.presets.nafahat"))
   const { data: rows, error } = await supabase
     .from("habit_imports")
     .select("link")
@@ -58,14 +75,18 @@ async function pull(sync: () => Promise<void>): Promise<void> {
     .abortSignal(AbortSignal.timeout(REQUEST_TIMEOUT_MS))
   // Without knowing what was imported before, only the habits that are here get their recent days.
   const imported = error ? undefined : new Set((rows as { link: string }[]).map((row) => row.link))
-  const isNew = (link: HabitLink) => imported !== undefined && !imported.has(link)
+  // An Arabic or sirah habit that was brought in and removed stays removed.
+  const removedBefore =
+    (imported?.has("arabic") || imported?.has("sirah")) && !currentHabits().habits.some((h) => linkOf(h) === "nafahat")
+  const isNew = (link: HabitLink) =>
+    imported !== undefined && !imported.has(link) && !(link === "nafahat" && removedBefore)
 
   const today = wibDateKey()
   const recent = addDays(today, -DAYS_BACK)
   const byUrl = new Map<string, HabitLink[]>()
   for (const link of Object.keys(LINKS) as HabitLink[]) {
     const url = LINKS[link].days
-    if (url && (isNew(link) || currentHabits().habits.some((h) => h.link === link))) {
+    if (url && (isNew(link) || currentHabits().habits.some((h) => linkOf(h) === link))) {
       byUrl.set(url, [...(byUrl.get(url) ?? []), link])
     }
   }
@@ -79,14 +100,14 @@ async function pull(sync: () => Promise<void>): Promise<void> {
       if (!days || !sameUser()) return
       const done: HabitLink[] = []
       for (const link of links) {
-        const found = days[link]
-        if (!Array.isArray(found)) continue
-        const past = found.filter((day) => day <= today)
+        const found = LINKS[link].keys.map((key) => days[key])
+        if (!found.every((list) => Array.isArray(list))) continue
+        const past = [...new Set(found.flat())].filter((day) => day <= today).sort()
         if (isNew(link) && past.length > 0) {
           bringIn(link, past, uid, await habitIdFor(uid, link))
           done.push(link)
         }
-        for (const habit of currentHabits().habits.filter((h) => h.link === link)) {
+        for (const habit of currentHabits().habits.filter((h) => linkOf(h) === link)) {
           fillDays(habit.id, past.filter((day) => day >= recent))
         }
       }
@@ -107,12 +128,12 @@ async function pull(sync: () => Promise<void>): Promise<void> {
 const holdsMine = (habit: Habit, uid: string) => (habit.ownerId ?? uid) === uid || !!habit.each
 
 function bringIn(link: HabitLink, days: string[], uid: string, newId: string) {
-  let habits = currentHabits().habits.filter((h) => h.link === link && holdsMine(h, uid))
+  let habits = currentHabits().habits.filter((h) => linkOf(h) === link && holdsMine(h, uid))
   if (habits.length === 0) {
     const name = t(`habits.presets.${link}`)
     habits = [addHabit({ name, kind: "check", link, weekdays: LINKS[link].weekdays }, undefined, newId)]
     void import("solid-sonner").then(({ toast }) =>
-      toast.success(t("habits.broughtIn", { name, app: LINKS[link].app }), { description: t("habits.broughtInHint") })
+      toast.success(t("habits.broughtIn", { name }), { description: t("habits.broughtInHint", { app: LINKS[link].app }) })
     )
   }
   for (const habit of habits) fillDays(habit.id, days)
@@ -120,7 +141,7 @@ function bringIn(link: HabitLink, days: string[], uid: string, newId: string) {
 
 function isUnsent(link: HabitLink): boolean {
   const { habits, pending = {} } = currentHabits()
-  const ids = habits.filter((h) => h.link === link).map((h) => h.id)
+  const ids = habits.filter((h) => linkOf(h) === link).map((h) => h.id)
   return Object.keys(pending).some((key) => ids.some((id) => key.endsWith(`:${id}`)))
 }
 
