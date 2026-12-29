@@ -351,6 +351,20 @@
       "yard": "Halaman",
       "late": "Bebas begadang"
     },
+    "apps": {
+      "title": "Biar aplikasi yang mencentang",
+      "more": "Aplikasi kami yang lain",
+      "workout": {
+        "habit": "Workout",
+        "habitText": "Side Quest memandu latihanmu, set demi set (dalam bahasa Inggris). Selesai latihan, habit ini langsung tercentang.",
+        "appText": "Panduan latihan, set demi set (dalam bahasa Inggris). Selesai latihan, habit Workout-mu tercentang."
+      },
+      "nafahat": {
+        "habit": "Belajar Islam",
+        "habitText": "Nafahat mengajarkan mufradat dan sirah lewat pelajaran singkat. Selesai satu, habit ini langsung tercentang.",
+        "appText": "Mufradat dan sirah lewat pelajaran singkat. Selesai satu, habitmu tercentang."
+      }
+    },
     "openApp": "Buka {{app}}",
     "broughtIn": "{{name}} ditambahkan",
     "broughtInHint": "Hari-hari sebelumnya dari {{app}} juga ikut. Bisa dihapus kapan saja.",

@@ -3,6 +3,7 @@ import { useNavigate } from "@solidjs/router"
 import { ChevronRight } from "@lucide/solid"
 import { toast } from "solid-sonner"
 import { lastTab } from "~/components/nav/BottomNav"
+import { AppCards } from "~/components/habits/AppCards"
 import { Page } from "~/components/screens"
 import { Button } from "~/components/ui/button"
 import { Field, Input, Select } from "~/components/ui/field"
@@ -160,6 +161,8 @@ export default function Settings() {
           )}
         </For>
       </nav>
+
+      <AppCards title={t("habits.apps.more")} />
 
       <Button variant="outline-destructive" class="w-full" onClick={leave}>
         {t("settings.signOut")}

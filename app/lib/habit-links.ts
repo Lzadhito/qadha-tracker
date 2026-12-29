@@ -14,6 +14,10 @@ const NAFAHAT_DAYS = "https://nafahat.lzadhito.com/api/istiqamah"
 
 interface LinkInfo {
   app: string
+  icon: string
+  // Where someone new begins. Side Quest also works without an account, but then it cannot report
+  // the days, so they start at its sign-in, which opens the app when they are signed in already.
+  start: string
   // Where to do it. `label` names the activity when there is a choice (habits.activity.*).
   open: { url: string; label?: string }[]
   // Answers GET ?since=yyyy-MM-dd with { <key>: [days] }; everything there is without `since`
@@ -27,6 +31,8 @@ interface LinkInfo {
 export const LINKS: Record<HabitLink, LinkInfo> = {
   workout: {
     app: "Side Quest",
+    icon: "/side-quest.svg",
+    start: "https://sidequest.lzadhito.com/login",
     open: [{ url: "https://sidequest.lzadhito.com/today" }],
     days: SIDE_QUEST_DAYS,
     keys: ["workout"],
@@ -34,6 +40,8 @@ export const LINKS: Record<HabitLink, LinkInfo> = {
   },
   nafahat: {
     app: "Nafahat",
+    icon: "/nafahat.svg",
+    start: "https://nafahat.lzadhito.com/",
     open: [
       { url: "https://nafahat.lzadhito.com/#/kata/belajar/lanjut", label: "mufradat" },
       { url: "https://nafahat.lzadhito.com/#/sirah", label: "sirah" },
@@ -125,7 +133,7 @@ async function pull(sync: () => Promise<void>): Promise<void> {
 
 // The habits that hold this user's own days: theirs, or a shared one that each member does. A
 // habit someone else shared to be done once by anyone does not get this user's whole history.
-const holdsMine = (habit: Habit, uid: string) => (habit.ownerId ?? uid) === uid || !!habit.each
+export const holdsMine = (habit: Habit, uid: string) => (habit.ownerId ?? uid) === uid || !!habit.each
 
 function bringIn(link: HabitLink, days: string[], uid: string, newId: string) {
   let habits = currentHabits().habits.filter((h) => linkOf(h) === link && holdsMine(h, uid))

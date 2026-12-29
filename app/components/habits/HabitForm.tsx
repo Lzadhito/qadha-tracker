@@ -22,6 +22,7 @@ import {
 import { InviteSheet, TogetherSheet } from "~/components/habits/sheets"
 import { CheckRow, CountCard, ItemTiles } from "~/components/habits/views"
 import { Button } from "~/components/ui/button"
+import { AppCards } from "~/components/habits/AppCards"
 import { LINKS } from "~/lib/habit-links"
 import { startHabitSync } from "~/lib/habit-sync"
 import {
@@ -270,6 +271,14 @@ export function HabitForm(props: { habit?: Habit }) {
             )}
           </For>
         </div>
+        <AppCards
+          title={t("habits.apps.title")}
+          class="mt-6"
+          onPick={(link) => {
+            chooseKind("check")
+            applyPreset(PRESETS.find((preset) => preset.link === link)!)
+          }}
+        />
       </div>
     </Screen>
   )

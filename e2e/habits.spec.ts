@@ -436,3 +436,27 @@ test("a Nafahat user's words and sirah come along as one habit", async ({ app, p
   await page.reload()
   await expect.poll(() => asked).toEqual(["", "?since=2026-02-26"])
 })
+
+test("the app cards add their habit and go away once it is there", async ({ app, page, supabase }) => {
+  await page.goto("/settings")
+  const apps = page.getByRole("region", { name: app.t("habits.apps.more") })
+  await expect(apps.getByRole("link", { name: "Side Quest" })).toHaveAttribute("href", "https://sidequest.lzadhito.com/login")
+  await expect(apps.getByRole("link", { name: "Nafahat" })).toHaveAttribute("href", "https://nafahat.lzadhito.com/")
+
+  await page.goto("/habits/new")
+  const card = (link: string) => page.getByRole("button", { name: app.t(`habits.apps.${link}.habitText`) })
+  await expect(card("nafahat")).toContainText(app.t("habits.apps.nafahat.habit"))
+  await card("workout").click()
+  await expect(page.getByText(app.t("habits.linked", { app: "Side Quest" }))).toBeVisible()
+  // Nothing done there yet: the link leads to the sign-in
+  await expect(page.getByRole("link", { name: app.t("habits.openApp", { app: "Side Quest" }) })).toHaveAttribute("href", /\/login$/)
+  await app.button("habits.save").click()
+  await expect.poll(() => supabase.tables.habits).toMatchObject([{ kind: "check", details: { link: "workout" } }])
+
+  await page.getByRole("link", { name: app.t("habits.add") }).click()
+  await expect(card("nafahat")).toBeVisible()
+  await expect(card("workout")).toHaveCount(0)
+  await page.goto("/settings")
+  await expect(apps.getByRole("link", { name: "Nafahat" })).toBeVisible()
+  await expect(apps.getByRole("link", { name: "Side Quest" })).toHaveCount(0)
+})

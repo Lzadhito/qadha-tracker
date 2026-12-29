@@ -353,6 +353,20 @@
       "yard": "Backyard",
       "late": "No staying up late"
     },
+    "apps": {
+      "title": "Let an app tick it for you",
+      "more": "Our other apps",
+      "workout": {
+        "habit": "Workout",
+        "habitText": "Side Quest guides you through every workout, set by set. Finish one and this habit is ticked for you.",
+        "appText": "Guided workouts, set by set. Finish one and your Workout habit is ticked."
+      },
+      "nafahat": {
+        "habit": "Learn Islam",
+        "habitText": "Nafahat teaches Arabic vocabulary and sirah in short lessons. Finish one and this habit is ticked for you.",
+        "appText": "Arabic vocabulary and sirah in short lessons. Finish one and your habit is ticked."
+      }
+    },
     "openApp": "Open {{app}}",
     "broughtIn": "{{name}} added",
     "broughtInHint": "Your past days from {{app}} are here too. Remove it any time.",
