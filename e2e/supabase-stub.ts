@@ -3,7 +3,7 @@ import type { BrowserContext, Route } from "@playwright/test"
 // Just enough of Supabase Auth and PostgREST for this app, held in memory per test.
 
 export type Row = Record<string, unknown>
-type Table = "profiles" | "prayer_ledger" | "fasting_ledger" | "habits" | "habit_logs" | "habit_groups" | "habit_group_members" | "habit_member_logs"
+type Table = "profiles" | "prayer_ledger" | "fasting_ledger" | "habits" | "habit_logs" | "habit_groups" | "habit_group_members" | "habit_member_logs" | "habit_imports"
 
 export const UID = "00000000-0000-4000-8000-000000000001"
 
@@ -70,7 +70,7 @@ function matchesOr(row: Row, value: string): boolean {
 
 export class SupabaseStub {
   offline = false
-  tables: Record<Table, Row[]> = { profiles: [], prayer_ledger: [], fasting_ledger: [], habits: [], habit_logs: [], habit_groups: [], habit_group_members: [], habit_member_logs: [] }
+  tables: Record<Table, Row[]> = { profiles: [], prayer_ledger: [], fasting_ledger: [], habits: [], habit_logs: [], habit_groups: [], habit_group_members: [], habit_member_logs: [], habit_imports: [] }
   // What another member shares, out of sight until this user joins with the group's code
   hiddenGroups: Row[] = []
   hiddenHabits: Row[] = []
@@ -81,6 +81,8 @@ export class SupabaseStub {
   calls: string[] = []
 
   async attach(context: BrowserContext) {
+    // The apps that fill in habits: out of reach unless a spec answers for them
+    await context.route(/^https:\/\/(nafahat\.lzadhito\.com|sidequest\.stub)\//, (route) => route.abort())
     await context.route("https://stub.supabase.co/**", (route) => this.handle(route))
   }
 
@@ -121,7 +123,7 @@ export class SupabaseStub {
 
     const path = url.pathname.slice("/rest/v1/".length)
     if (path === "rpc/delete_account") {
-      this.tables = { profiles: [], prayer_ledger: [], fasting_ledger: [], habits: [], habit_logs: [], habit_groups: [], habit_group_members: [], habit_member_logs: [] }
+      this.tables = { profiles: [], prayer_ledger: [], fasting_ledger: [], habits: [], habit_logs: [], habit_groups: [], habit_group_members: [], habit_member_logs: [], habit_imports: [] }
       return reply(204)
     }
 

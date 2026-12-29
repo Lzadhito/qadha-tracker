@@ -28,6 +28,7 @@ export default defineConfig({
       PORT: String(PORT),
       VITE_SUPABASE_URL: "https://stub.supabase.co",
       VITE_SUPABASE_ANON_KEY: "stub",
+      VITE_SIDE_QUEST_DAYS_URL: "https://sidequest.stub/workout-days",
     },
     timeout: 120_000,
     reuseExistingServer: !process.env.CI,

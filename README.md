@@ -18,6 +18,20 @@ Production: https://istiqamah.lzadhito.com (hosted on Netlify). In Supabase → 
 - **ETA estimate** — shows how many days/months/years of qadha remain
 - **Offline-capable PWA** — installable on mobile
 
+## Habits filled in by other apps
+
+Three habits tick themselves (`app/lib/habit-links.ts`). They can still be ticked by hand, and a day you untick stays that way.
+
+Nobody has to set them up: the first time the Habits page opens and the other app reports days, the habit is added with its whole history. That happens once per habit and account (`habit_imports`, from `supabase/migrations/12_habit_imports.sql`), so a habit you remove is not added again. Until that migration has run, the habits must be added by hand and get the last 14 days. Deploy the other apps first: an older Nafahat answers with 31 days at most, and that would be recorded as the whole history.
+
+| Habit | Done on a day with | Needs |
+|---|---|---|
+| Workout | a finished session or class in Side Quest | Side Quest's `workout-days` function (another address: `VITE_SIDE_QUEST_DAYS_URL`) |
+| Learn Arabic | a finished vocabulary lesson in Nafahat | nothing to set up |
+| Learn sirah | a sirah letter finished for the first time in Nafahat | the same |
+
+Every signed-in user who opens the Habits page is looked up. The other app receives this app's access token, checks it with this Supabase project and looks the person up by their Google email. It answers with dates only. If a habit is shared with a group, its members see those days like any other mark.
+
 ## Tech Stack
 
 | Layer | Library |
