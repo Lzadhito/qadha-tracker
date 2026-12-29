@@ -25,6 +25,7 @@ import {
   type HabitStore,
 } from "~/lib/habits"
 import { t } from "~/lib/i18n"
+import { offerInstall } from "~/lib/install-prompt"
 import { readStoredSession } from "~/lib/supabase"
 import { cn } from "~/lib/utils"
 import { weekdayName } from "~/lib/weekdays"
@@ -116,9 +117,11 @@ export default function Habits() {
     const refresh = () => setToday(wibDateKey())
     document.addEventListener("visibilitychange", refresh)
     const stopSync = startHabitSync()
+    const stopOffer = offerInstall()
     return () => {
       document.removeEventListener("visibilitychange", refresh)
       stopSync()
+      stopOffer()
     }
   })
 

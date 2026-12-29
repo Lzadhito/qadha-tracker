@@ -53,31 +53,56 @@ async function show(options: { description?: string; action?: { label: string; o
   })
 }
 
+// The toaster only shows on the signed-in home screen, never on the landing or sign-in pages. The
+// browser event can arrive before or after home mounts, so the offer waits for both.
+let home = false
+let shown = false
+let offer: (() => void) | undefined
+
+function tryShow() {
+  if (!home || shown || !offer) return
+  shown = true
+  const run = offer
+  setTimeout(() => {
+    if (home) run()
+    else shown = false // left home during the delay: offer again next visit
+  }, SHOW_DELAY_MS)
+}
+
+// Called by the home screen when it mounts. Returns the cleanup for when it unmounts.
+export function offerInstall(): () => void {
+  home = true
+  tryShow()
+  return () => {
+    home = false
+  }
+}
+
+// Called once at startup: listens for the install event and decides which variant to offer.
 export function registerInstallPrompt() {
   if (import.meta.env.DEV || isStandalone() || dismissed()) return
 
   if (isIosSafari(navigator.userAgent, isStandalone())) {
-    setTimeout(() => void show({ description: t("install.ios") }), SHOW_DELAY_MS)
+    offer = () => void show({ description: t("install.ios") })
+    tryShow()
     return
   }
 
   window.addEventListener("beforeinstallprompt", (e) => {
     e.preventDefault()
     const event = e as InstallEvent
-    setTimeout(
-      () =>
-        void show({
-          description: t("install.android"),
-          action: {
-            label: t("install.install"),
-            onClick: () => {
-              void event.prompt()
-              void event.userChoice.then(remember)
-            },
+    offer = () =>
+      void show({
+        description: t("install.android"),
+        action: {
+          label: t("install.install"),
+          onClick: () => {
+            void event.prompt()
+            void event.userChoice.then(remember)
           },
-        }),
-      SHOW_DELAY_MS
-    )
+        },
+      })
+    tryShow()
   })
   window.addEventListener("appinstalled", remember)
 }
