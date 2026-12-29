@@ -4,17 +4,21 @@ import { toast } from "solid-sonner"
 import { Sunrise } from "~/components/habits/art"
 import { HabitCalendar } from "~/components/habits/calendar"
 import { Avatar, focusRing, peopleOf, tintAt, TINTS } from "~/components/habits/parts"
-import { HabitSheet, TogetherSheet } from "~/components/habits/sheets"
+import { NoteCards } from "~/components/habits/notes"
+import { HabitSheet, ReflectSheet, TogetherSheet } from "~/components/habits/sheets"
 import { CheckRow, ChoreRow, CountCard, HabitName, ItemTiles } from "~/components/habits/views"
 import { Button, buttonVariants } from "~/components/ui/button"
 import { startHabitSync } from "~/lib/habit-sync"
 import {
+  asksReflection,
   cleanDays,
   countsOn,
+  earnedNote,
   isDone,
   isDue,
   restartQuit,
   setValue,
+  updateHabit,
   useHabitStore,
   valueOn,
   type Habit,
@@ -105,6 +109,7 @@ export default function Habits() {
   // The app can stay open past midnight.
   const [today, setToday] = createSignal(wibDateKey())
   const [openId, setOpenId] = createSignal<string | undefined>()
+  const [reflectId, setReflectId] = createSignal<string | undefined>()
   const [together, setTogether] = createSignal(false)
   const me = readStoredSession()?.user.id
   onSettled(() => {
@@ -119,7 +124,11 @@ export default function Habits() {
 
   const isMine = (habit: Habit) => (habit.ownerId ?? me) === me
   const value = (habit: Habit) => valueOn(store(), today(), habit.id)
-  const change = (habit: Habit) => (next: number) => setValue(today(), habit.id, next)
+  const change = (habit: Habit) => (next: number) => {
+    const asks = asksReflection(store(), habit, today(), next)
+    setValue(today(), habit.id, next)
+    if (asks) setReflectId(habit.id)
+  }
   const open = (habit: Habit) => setOpenId(habit.id)
 
   const quits = () => store().habits.filter((h) => h.kind === "quit")
@@ -129,6 +138,8 @@ export default function Habits() {
   const counts = () => due().filter((h) => h.kind === "count")
   const tasks = () => store().habits.filter((h) => h.kind === "tasks")
   const resting = () => store().habits.filter((h) => h.kind !== "quit" && h.kind !== "tasks" && !countsOn(store(), h, today()))
+  // Notes earned but not read yet
+  const notes = () => store().habits.filter((h) => isMine(h) && !h.noteSeen && earnedNote(store(), h, today()))
   // An odd card out takes the full width.
   const isWide = (index: number) => index === counts().length - 1 && index % 2 === 0
 
@@ -140,6 +151,10 @@ export default function Habits() {
       </Show>
 
       <div class="space-y-3.5 px-5 pt-4">
+        <Show when={notes().length > 0}>
+          <NoteCards habits={notes()} onRead={(habit) => updateHabit(habit.id, { noteSeen: true })} />
+        </Show>
+
         <For each={lists()}>
           {(habit) => <ItemTiles habit={habit} value={value(habit)} onChange={change(habit)} onOpen={() => open(habit)} />}
         </For>
@@ -271,7 +286,17 @@ export default function Habits() {
         store={store()}
         today={today()}
         me={me}
+        onReflect={(habit) => {
+          setOpenId(undefined)
+          setReflectId(habit.id)
+        }}
         onClose={() => setOpenId(undefined)}
+      />
+      <ReflectSheet
+        habit={store().habits.find((h) => h.id === reflectId())}
+        store={store()}
+        today={today()}
+        onClose={() => setReflectId(undefined)}
       />
       <TogetherSheet open={together()} onOpenChange={setTogether} onDone={() => {}} />
     </div>

@@ -111,3 +111,16 @@ test("signs out and clears the cached counts", async ({ app, page }) => {
   await page.goto("/log")
   await expect(page).toHaveURL(/\/auth\/sign-in$/)
 })
+
+test("the export has the reflections, and works before their table exists", async ({ app, page, supabase }) => {
+  supabase.tables.habit_reflections.push({ habit_id: "h1", user_id: UID, day: "2026-03-11", body: "Patience" })
+  const exported = async () => {
+    const download = page.waitForEvent("download")
+    await app.button("data.export").click()
+    return JSON.parse(await readFile(await (await download).path(), "utf8"))
+  }
+  await page.goto("/settings/data")
+  expect((await exported()).habit_reflections).toMatchObject([{ body: "Patience" }])
+  supabase.noReflections = true
+  expect((await exported()).habit_reflections).toEqual([])
+})

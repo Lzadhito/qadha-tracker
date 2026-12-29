@@ -3,7 +3,7 @@ import type { BrowserContext, Route } from "@playwright/test"
 // Just enough of Supabase Auth and PostgREST for this app, held in memory per test.
 
 export type Row = Record<string, unknown>
-type Table = "profiles" | "prayer_ledger" | "fasting_ledger" | "habits" | "habit_logs" | "habit_groups" | "habit_group_members" | "habit_member_logs" | "habit_imports"
+type Table = "profiles" | "prayer_ledger" | "fasting_ledger" | "habits" | "habit_logs" | "habit_groups" | "habit_group_members" | "habit_member_logs" | "habit_imports" | "habit_reflections"
 
 export const UID = "00000000-0000-4000-8000-000000000001"
 
@@ -70,13 +70,15 @@ function matchesOr(row: Row, value: string): boolean {
 
 export class SupabaseStub {
   offline = false
-  tables: Record<Table, Row[]> = { profiles: [], prayer_ledger: [], fasting_ledger: [], habits: [], habit_logs: [], habit_groups: [], habit_group_members: [], habit_member_logs: [], habit_imports: [] }
+  tables: Record<Table, Row[]> = { profiles: [], prayer_ledger: [], fasting_ledger: [], habits: [], habit_logs: [], habit_groups: [], habit_group_members: [], habit_member_logs: [], habit_imports: [], habit_reflections: [] }
   // What another member shares, out of sight until this user joins with the group's code
   hiddenGroups: Row[] = []
   hiddenHabits: Row[] = []
   hiddenMembers: Row[] = []
   // The habit tables exist but the app was not given access to them
   habitsDenied = false
+  // Migration 13 has not run
+  noReflections = false
   // Every request that reached the "server", as "METHOD path"
   calls: string[] = []
 
@@ -123,7 +125,7 @@ export class SupabaseStub {
 
     const path = url.pathname.slice("/rest/v1/".length)
     if (path === "rpc/delete_account") {
-      this.tables = { profiles: [], prayer_ledger: [], fasting_ledger: [], habits: [], habit_logs: [], habit_groups: [], habit_group_members: [], habit_member_logs: [], habit_imports: [] }
+      this.tables = { profiles: [], prayer_ledger: [], fasting_ledger: [], habits: [], habit_logs: [], habit_groups: [], habit_group_members: [], habit_member_logs: [], habit_imports: [], habit_reflections: [] }
       return reply(204)
     }
 
@@ -146,6 +148,9 @@ export class SupabaseStub {
     const table = path as Table
     if (this.habitsDenied && table.startsWith("habit")) {
       return reply(403, { code: "42501", message: `permission denied for table ${table}` })
+    }
+    if (this.noReflections && table === "habit_reflections") {
+      return reply(404, { code: "PGRST205", message: "Could not find the table" })
     }
     const headers = await request.allHeaders()
     const single = headers.accept?.includes("vnd.pgrst.object")
