@@ -1,8 +1,9 @@
-import { onSettled, Show } from "solid-js"
+import { Show } from "solid-js"
 import type { JSX } from "@solidjs/web"
 import { SKY } from "~/components/prayer/sky"
 import { anchorForClock } from "~/lib/anchor"
 import { t } from "~/lib/i18n"
+import { useThemeColor } from "~/lib/theme-color"
 
 const RAYS = [-60, -30, 0, 30, 60]
 
@@ -12,18 +13,7 @@ export function AuthScreen(props: { children: JSX.Element }) {
   const prayer = anchorForClock(new Date())
   const sky = SKY[prayer]
 
-  // The phone's status bar continues the sky instead of the app's green.
-  onSettled(() => {
-    const meta = document.querySelector<HTMLMetaElement>(
-      'meta[name="theme-color"]'
-    )
-    if (!meta) return
-    const previous = meta.content
-    meta.content = sky.band
-    return () => {
-      meta.content = previous
-    }
-  })
+  useThemeColor(sky.band)
 
   return (
     <main>

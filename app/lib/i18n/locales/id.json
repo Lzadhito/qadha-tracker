@@ -26,6 +26,34 @@
     "privacy": "Dengan melanjutkan, kamu menyetujui kebijakan privasi kami.",
     "signingIn": "Sedang masuk..."
   },
+  "landing": {
+    "lead": "Istiqamah adalah pencatat kebiasaan untuk muslim. Centang shalat, baca Quran, dan kebiasaan harianmu, sendiri atau bersama keluarga.",
+    "start": "Mulai sekarang",
+    "signIn": "Masuk",
+    "language": "Bahasa",
+    "startNote": "Masuk dengan Google. Langsung di browser, tanpa mengunduh apa pun.",
+    "try": "Coba ketuk matahari atau kotaknya.",
+    "prayers": "Shalat lima waktu",
+    "kindsTitle": "Tiga cara menjaga kebiasaan",
+    "kinds": {
+      "check": "Centang sekaligus atau satu per satu, seperti shalat lima waktu.",
+      "quit": "Hitung hari sejak kamu berhenti, misalnya dari begadang.",
+      "tasks": "Tulis tugas untuk tiap hari. Jadwalnya berulang setiap minggu."
+    },
+    "calendarTitle": "Lihat harimu makin hijau",
+    "calendarText": "Lihat lagi seminggu, sebulan, atau setahun ke belakang. Makin banyak yang beres dalam sehari, makin tua hijaunya.",
+    "noteText": "Kamu juga bisa menulis pesan untuk dirimu saat menambah habit. Pesannya muncul setelah kamu konsisten selama sebulan.",
+    "togetherTitle": "Jaga kebiasaan bersama keluarga",
+    "togetherText": "Buat grup lalu bagikan kodenya. Tiap orang mencentang miliknya sendiri, atau satu orang menyelesaikannya untuk semua.",
+    "mother": "Ibu",
+    "father": "Ayah",
+    "qadhaTitle": "Punya shalat yang perlu diqadha?",
+    "qadhaText": "Jawab beberapa pertanyaan untuk memperkirakan utang shalat dan puasamu, lalu catat setiap kali kamu menggantinya. Ini opsional, dan siap kapan pun kamu mau.",
+    "privacyTitle": "Urusanmu dengan Allah",
+    "privacyText": "Kami tidak pernah bertanya kenapa shalat atau puasa terlewat. Datamu terenkripsi, dan bisa kamu ekspor atau hapus kapan saja.",
+    "privacyLocal": "Jawabanmu soal qadha tetap di perangkatmu. Hanya totalnya yang disimpan ke akunmu.",
+    "madeBy": "Istiqamah, Side Quest, dan Nafahat dibuat oleh Lzadhito."
+  },
   "welcome": {
     "title": "Mulai dari satu kebiasaan kecil",
     "subtitle": "Pilih yang ingin kamu jaga. Bisa diubah kapan saja.",
