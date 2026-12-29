@@ -258,6 +258,20 @@
     "previous": "Previous month",
     "next": "Next month"
   },
+  "habitCalendar": {
+    "title": "Your progress",
+    "week": "Week",
+    "month": "Month",
+    "year": "Year",
+    "previousYear": "Previous year",
+    "nextYear": "Next year",
+    "fullDays_one": "{{count}} full day",
+    "fullDays_other": "{{count}} full days",
+    "less": "Less",
+    "more": "More",
+    "done": "Done",
+    "notDone": "Not done"
+  },
   "habits": {
     "title": "Habits",
     "empty": "Which habit do you want to keep?",
