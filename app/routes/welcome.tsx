@@ -10,7 +10,7 @@ import { addHabit } from "~/lib/habits"
 import { t } from "~/lib/i18n"
 import { cn } from "~/lib/utils"
 
-const SUGGESTED = ["prayer", "quran", "dhikr", "book", "sport", "water", "fast", "smoke"]
+const SUGGESTED = ["prayer", "quran", "dhikr", "book", "duha", "charity", "late"]
 
 // The first screen of a new account: pick the first habits.
 export default function Welcome() {

@@ -93,11 +93,11 @@ test("a new user picks habits first and is not asked about qadha", async ({ app,
   await page.goto("/")
   await expect(app.heading("welcome.title")).toBeVisible()
   await expect(app.button("welcome.start")).toBeDisabled()
-  await app.button("habits.presets.water").click()
+  await app.button("habits.presets.charity").click()
   await app.button("habits.presets.quran").click()
   await app.button("welcome.start").click()
   await expect(app.heading("habits.title")).toBeVisible()
-  await expect.poll(() => supabase.tables.habits.map((h) => h.kind)).toEqual(["count", "count"])
+  await expect.poll(() => supabase.tables.habits.map((h) => h.kind)).toEqual(["check", "check"])
   expect(supabase.tables.profiles[0].onboarded_at).toBeNull()
 
   await page.reload()

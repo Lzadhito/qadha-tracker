@@ -3,7 +3,7 @@ import { For, Show } from "solid-js"
 import { ExternalLink } from "@lucide/solid"
 import { SKY } from "~/components/prayer/sky"
 import { LINKS } from "~/lib/habit-links"
-import { amountOf, choreOn, fullValue, isDone, isItemDone, itemBits, linkOf, toggleItem, type Habit } from "~/lib/habits"
+import { amountOf, choreOn, fullValue, isDone, isItemDone, itemBits, linkOf, toggleItem, useHabitStore, type Habit } from "~/lib/habits"
 import { t } from "~/lib/i18n"
 import { PRAYERS } from "~/lib/queries/use-remaining"
 import { cn } from "~/lib/utils"
@@ -122,10 +122,13 @@ export function ItemTiles(props: HabitDay & { onOpen?: () => void }) {
 }
 
 export function CheckRow(props: HabitDay & { onOpen?: () => void; note?: JSX.Element }) {
+  const store = useHabitStore()
   const link = () => {
     const key = linkOf(props.habit)
     return key && LINKS[key]
   }
+  // Until its first day is in, Side Quest opens at its sign-in: see `start`.
+  const isNew = () => !Object.values(store().logs).some((day) => day[props.habit.id])
   return (
     <div class="flex min-h-12 items-center justify-between gap-3">
       <div class="min-w-0">
@@ -137,7 +140,7 @@ export function CheckRow(props: HabitDay & { onOpen?: () => void; note?: JSX.Ele
               <For each={link().open}>
                 {(open) => (
                   <a
-                    href={open.url}
+                    href={!open.label && isNew() ? link().start : open.url}
                     target="_blank"
                     rel="noopener"
                     class={cn("relative inline-flex items-center gap-1 rounded-md text-sm font-semibold text-secondary-foreground after:absolute after:-inset-x-1 after:-inset-y-1.5", focusRing)}
