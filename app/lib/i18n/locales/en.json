@@ -26,6 +26,40 @@
     "failed": "Sign-in failed. Check your connection and try again.",
     "signingIn": "Signing in..."
   },
+  "landing": {
+    "lead": "Istiqamah is a habit tracker for Muslims. Tick off your prayers, Quran and everyday goals, alone or with your family.",
+    "start": "Start now",
+    "signIn": "Sign in",
+    "language": "Language",
+    "startNote": "Sign in with Google. It runs in your browser, with nothing to download.",
+    "try": "Try it: tap a sun or a plus.",
+    "demo": {
+      "prayers": "Five daily prayers",
+      "quran": "Read Quran",
+      "quranUnit": "pages",
+      "duha": "Duha prayer"
+    },
+    "kindsTitle": "Four ways to keep a habit",
+    "kinds": {
+      "check": "Tick it off, all at once or part by part, like the five prayers.",
+      "count": "Set a daily target, such as 2 pages or 20 minutes.",
+      "quit": "Count the days since you stopped, such as staying up late.",
+      "tasks": "Write a chore for each day. The schedule repeats every week."
+    },
+    "calendarTitle": "Watch your days turn green",
+    "calendarText": "Look back over a week, a month or a year. The more you finish in a day, the deeper its green.",
+    "noteText": "You can also write yourself a note when you add a habit. It appears once you have kept the habit for a month.",
+    "togetherTitle": "Keep habits as a family",
+    "togetherText": "Make a group and share its code. Each person ticks their own, or one person finishes it for everyone.",
+    "mother": "Mum",
+    "father": "Dad",
+    "qadhaTitle": "Missed prayers to make up?",
+    "qadhaText": "Answer a few questions to estimate the prayers and fasts you owe, then log each one as you make it up. It is optional, and there when you are ready.",
+    "privacyTitle": "Between you and Allah",
+    "privacyText": "We never ask why a prayer or fast was missed. Your data is encrypted at rest, and you can export or delete it at any time.",
+    "privacyLocal": "Your answers about qadha stay on your device. Only the totals are saved to your account.",
+    "madeBy": "Istiqamah, Side Quest and Nafahat are made by Lzadhito."
+  },
   "welcome": {
     "title": "Start with one small habit",
     "subtitle": "Pick what you want to keep. You can change it any time.",

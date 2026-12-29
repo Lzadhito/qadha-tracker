@@ -8,7 +8,7 @@ test.describe("signed out", () => {
   test.use({ signedIn: false })
 
   test("protected pages lead to sign-in, which goes to Google", async ({ app, page }) => {
-    for (const path of ["/", "/welcome", "/log", "/history", "/settings/data", "/onboarding/basics", "/auth/sign-up"]) {
+    for (const path of ["/welcome", "/log", "/history", "/settings/data", "/onboarding/basics", "/auth/sign-up"]) {
       await page.goto(path)
       await expect(page).toHaveURL(/\/auth\/sign-in$/)
     }

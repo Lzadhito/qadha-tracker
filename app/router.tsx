@@ -72,6 +72,16 @@ function AppLayout(props: RouteSectionProps) {
   )
 }
 
+const Landing = lazy(() => import("~/routes/landing"))
+
+// The site's address: signed-in people go straight to their habits, everyone else sees what the app
+// is. The installed app also starts here, and whoever has it needs no advertisement.
+function Front() {
+  if (readStoredSession()) return <Redirect to="/habits" />
+  if (matchMedia("(display-mode: standalone)").matches) return <Redirect to="/auth/sign-in" />
+  return <Landing />
+}
+
 const OnboardingLayout = lazy(() => import("~/routes/_onboarding/layout"))
 const Welcome = lazy(() => import("~/routes/welcome"))
 const Log = lazy(() => import("~/routes/_app/log"))
@@ -80,6 +90,7 @@ const HistoryEntry = lazy(() => import("~/routes/_app/history/entry"))
 
 export const Router = createRouter({
   routes: [
+    { path: "/", component: Front },
     { path: "/auth/sign-in", component: lazy(() => import("~/routes/_auth/sign-in")) },
     { path: "/auth/sign-up", component: () => <Redirect to="/auth/sign-in" /> },
     { path: "/auth/callback", component: lazy(() => import("~/routes/_auth/callback")) },
@@ -111,7 +122,6 @@ export const Router = createRouter({
       path: "/",
       component: AppLayout,
       children: [
-        { path: "/", component: () => <Redirect to="/habits" /> },
         {
           path: "/log",
           component: () => (
