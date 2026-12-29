@@ -15,10 +15,8 @@ const box = (page: Page, name: string) => page.getByRole("checkbox", { name, exa
 
 async function startNew(app: App, page: Page, name: string, kind: string) {
   await page.getByRole("link", { name: app.t("habits.add") }).click()
-  await page.getByRole("textbox", { name: app.t("habits.name") }).fill(name)
   await app.button(`habits.kind.${kind}`).click()
-  await app.button("habits.next").click()
-  await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible()
+  await page.getByRole("textbox", { name: app.t("habits.name") }).fill(name)
 }
 
 test("adds the prayer checklist from a suggestion and ticks its items", async ({ app, page, supabase }) => {
@@ -27,9 +25,13 @@ test("adds the prayer checklist from a suggestion and ticks its items", async ({
   await expect(page.getByText(app.t("habits.empty"))).toBeVisible()
 
   await page.getByRole("link", { name: app.t("habits.add") }).click()
-  await expect(app.button("habits.next")).toBeDisabled()
+  // Only the kinds at first; suggestions come after one is chosen
+  await expect(app.button("habits.presets.prayer")).toHaveCount(0)
+  await expect(app.button("habits.kind.count")).toHaveCount(0)
+  await app.button("habits.kind.check").click()
+  await expect(app.button("habits.presets.late")).toHaveCount(0)
+  await expect(app.button("habits.save")).toBeDisabled()
   await app.button("habits.presets.prayer").click()
-  await app.button("habits.next").click()
   // The preview is the real card, and trying it saves nothing
   await expect(page.getByText(app.t("habits.outOf", { done: 0, of: 5 }))).toBeVisible()
   await app.button("prayers.subuh").click()
@@ -44,23 +46,19 @@ test("adds the prayer checklist from a suggestion and ticks its items", async ({
   expect(supabase.tables.habits).toMatchObject([{ kind: "check", details: { items: expect.arrayContaining([app.t("prayers.subuh")]) } }])
 })
 
-test("a count has its own unit and days, and the phone's back button keeps what was typed", async ({ app, page, supabase }) => {
+test("a habit has its own days, and the phone's back button keeps what was typed", async ({ app, page, supabase }) => {
   await page.goto("/habits")
-  await startNew(app, page, "Arabic", "count")
-  await page.getByLabel(app.t("habits.target"), { exact: true }).fill("3")
-  await page.getByLabel(app.t("habits.unit"), { exact: true }).fill("words")
+  await startNew(app, page, "Arabic", "check")
   await page.goBack()
+  await app.button("habits.kind.check").click()
   await expect(page.getByRole("textbox", { name: app.t("habits.name") })).toHaveValue("Arabic")
-  await app.button("habits.next").click()
-  await expect(page.getByText(app.t("habits.of", { target: 3, unit: "words" }))).toBeVisible()
 
   const sunday = app.lang === "id" ? "Minggu" : "Sunday"
   await page.getByRole("button", { name: sunday, exact: true }).click()
   await app.button("habits.save").click()
-  await app.button("habits.more", { name: "Arabic" }).click()
-  await app.button("habits.more", { name: "Arabic" }).click()
-  await expect.poll(() => supabase.tables.habit_logs).toMatchObject([{ day: TODAY, value: 2 }])
-  expect(supabase.tables.habits).toMatchObject([{ target: 3, weekdays: [1, 2, 3, 4, 5, 6], details: { unit: "words" } }])
+  await box(page, "Arabic").click()
+  await expect.poll(() => supabase.tables.habit_logs).toMatchObject([{ day: TODAY, value: 1 }])
+  expect(supabase.tables.habits).toMatchObject([{ weekdays: [1, 2, 3, 4, 5, 6] }])
 })
 
 test("each weekday has its own chore, and the schedule can be changed", async ({ app, page, supabase }) => {
@@ -222,8 +220,8 @@ test("shares a habit that each member does themselves", async ({ app, page, supa
   await page.goto("/habits")
   await expect(page.getByRole("link", { name: "Family" })).toBeVisible()
   await page.getByRole("link", { name: app.t("habits.add") }).click()
+  await app.button("habits.kind.check").click()
   await app.button("habits.presets.quran").click()
-  await app.button("habits.next").click()
   await page.getByRole("button", { name: app.t("habits.withWhom") }).click()
   await page.getByRole("button", { name: "Family" }).click()
   await expect(app.button("habits.each")).toHaveAttribute("aria-pressed", "true")
@@ -231,16 +229,16 @@ test("shares a habit that each member does themselves", async ({ app, page, supa
   await app.button("habits.save").click()
 
   const name = app.t("habits.presets.quran")
-  await app.button("habits.more", { name }).click()
+  await box(page, name).click()
   await expect.poll(() => supabase.tables.habit_member_logs).toMatchObject([{ user_id: UID, day: TODAY, value: 1 }])
   expect(supabase.tables.habit_logs).toHaveLength(0)
   const [{ id }] = supabase.tables.habits
   expect(supabase.tables.habits).toMatchObject([{ group_id: "g1", details: { each: true } }])
 
-  supabase.tables.habit_member_logs.push({ habit_id: id, user_id: "spouse", day: TODAY, value: 2 })
+  supabase.tables.habit_member_logs.push({ habit_id: id, user_id: "spouse", day: TODAY, value: 1 })
   await page.getByRole("link", { name: "Family" }).click()
-  await expect(page.getByRole("listitem").filter({ hasText: "Aisyah" })).toContainText("2/2")
-  await expect(page.getByRole("listitem").filter({ hasText: app.t("habits.you") })).toContainText("1/2")
+  await expect(page.getByRole("listitem").filter({ hasText: "Aisyah" })).toContainText("1/1")
+  await expect(page.getByRole("listitem").filter({ hasText: app.t("habits.you") })).toContainText("1/1")
 })
 
 test("a group's chores show who does them, and only today's can be ticked", async ({ app, page, supabase }) => {
@@ -353,8 +351,8 @@ test("a linked habit ticks itself from the other app, and stays unticked once un
   })
   await page.goto("/habits")
   await page.getByRole("link", { name: app.t("habits.add") }).click()
+  await app.button("habits.kind.check").click()
   await app.button("habits.presets.arabic").click()
-  await app.button("habits.next").click()
   await expect(page.getByText(app.t("habits.linked", { app: "Nafahat" }))).toBeVisible()
   await app.button("habits.save").click()
   await expect(page.getByRole("link", { name: app.t("habits.openApp", { app: "Nafahat" }) })).toHaveAttribute("href", /nafahat\.lzadhito\.com\/#\/kata/)

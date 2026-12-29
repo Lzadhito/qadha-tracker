@@ -330,16 +330,14 @@
       "tasks": "Daily chores"
     },
     "sample": {
-      "dhikr": "Daily dhikr",
+      "dhikr": "Adhkar",
       "morning": "Morning",
       "evening": "Evening",
-      "quran": "Read Quran",
-      "pages": "/ 2 pages",
-      "smoke": "No smoking",
       "daysUnit": "days",
-      "house": "Tidy the house",
+      "house": "Household chores",
       "bathroom": "Bathroom",
-      "yard": "Backyard"
+      "yard": "Backyard",
+      "late": "No staying up late"
     },
     "openApp": "Open {{app}}",
     "broughtIn": "{{name}} added from {{app}}",
@@ -356,15 +354,14 @@
       "workout": "Workout",
       "arabic": "Learn Arabic",
       "sirah": "Learn sirah",
-      "prayer": "Prayer on time",
-      "book": "Read a book",
-      "fast": "Sunnah fast",
+      "prayer": "Pray in congregation",
+      "book": "Read before bed",
+      "duha": "Duha prayer",
       "quran": "Read Quran",
-      "smoke": "No smoking",
-      "house": "Tidy the house",
-      "dhikr": "Daily dhikr",
-      "sport": "Exercise",
-      "water": "Drink water"
+      "late": "No staying up late",
+      "house": "Household chores",
+      "dhikr": "Morning and evening adhkar",
+      "charity": "Give charity"
     },
     "withWhom": "With whom?",
     "alone": "Just me",

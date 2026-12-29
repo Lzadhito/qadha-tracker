@@ -53,9 +53,6 @@ interface Preset {
   key: string
   color: string
   kind: HabitKind
-  target?: number
-  // Which of unitNames()
-  unit?: number
   // Which of itemSets()
   items?: number
   days?: number[]
@@ -69,21 +66,21 @@ const PRESETS: Preset[] = [
   { key: "arabic", color: YELLOW, kind: "check", link: "arabic" },
   { key: "sirah", color: PEACH, kind: "check", link: "sirah" },
   { key: "prayer", color: PINK, kind: "check", items: 0 },
-  { key: "book", color: YELLOW, kind: "count", target: 10, unit: 1 },
-  { key: "fast", color: LAVENDER, kind: "check", days: [1, 4] },
-  { key: "quran", color: BLUE, kind: "count", target: 2, unit: 1 },
-  { key: "smoke", color: YELLOW, kind: "quit" },
-  { key: "house", color: PEACH, kind: "tasks" },
+  { key: "book", color: YELLOW, kind: "check" },
+  { key: "duha", color: LAVENDER, kind: "check" },
+  { key: "quran", color: BLUE, kind: "check" },
   { key: "dhikr", color: PINK, kind: "check", items: 1 },
-  { key: "sport", color: LAVENDER, kind: "count", target: 20, unit: 0 },
-  { key: "water", color: BLUE, kind: "count", target: 8, unit: 3 },
+  { key: "charity", color: BLUE, kind: "check" },
+  { key: "late", color: YELLOW, kind: "quit" },
+  { key: "house", color: PEACH, kind: "tasks" },
 ]
+
+// Kinds offered for a new habit. A count can no longer be started; old ones keep working.
+const NEW_KINDS = HABIT_KINDS.filter((kind) => kind !== "count")
 
 const habitOf = (preset: Preset) => ({
   name: t(`habits.presets.${preset.key}`),
   kind: preset.kind,
-  target: preset.target ?? 20,
-  unit: unitNames()[preset.unit ?? 0],
   items: preset.items === undefined ? undefined : itemSets()[preset.items],
   weekdays: preset.days ?? EVERY_DAY,
 })
@@ -110,20 +107,8 @@ function Sample(props: { kind: HabitKind }) {
             {s("evening")} <SmallTick checked={false} />
           </span>
         </Match>
-        <Match when={props.kind === "count"}>
-          <b class="block truncate">{s("quran")}</b>
-          <span class="flex h-[46px] items-center justify-between gap-1 whitespace-nowrap">
-            <span>
-              <b class="text-[28px]">1</b> {s("pages")}
-            </span>
-            <span class="flex h-6 items-center rounded-[9px] bg-[#CDE9F8] font-bold">
-              <span class="w-[23px] text-center">−</span>
-              <span class="w-[23px] text-center">+</span>
-            </span>
-          </span>
-        </Match>
         <Match when={props.kind === "quit"}>
-          <b class="block truncate">{s("smoke")}</b>
+          <b class="block truncate">{s("late")}</b>
           <span class="flex h-[46px] items-center gap-1.5">
             <b class="text-[32px] tracking-tight">23</b> {s("daysUnit")}
           </span>
@@ -185,7 +170,7 @@ export function HabitForm(props: { habit?: Habit }) {
   const [search, setSearch] = useSearchParams<{ step: string }>()
   const step = () => {
     if (start) return search.step === "3" ? "3" : "2"
-    return kind() && name().trim() ? (search.step ?? "1") : "1"
+    return kind() ? (search.step ?? "1") : "1"
   }
   const goTo = (next: string) => {
     setSearch({ step: next })
@@ -221,13 +206,24 @@ export function HabitForm(props: { habit?: Habit }) {
 
   const applyPreset = (preset: Preset) => {
     setName(t(`habits.presets.${preset.key}`))
-    setKind(preset.kind)
-    setTarget(String(preset.target ?? 20))
-    setUnit(unitNames()[preset.unit ?? 0])
     setItems(preset.items === undefined ? [] : toRows(itemSets()[preset.items]))
     setDays(preset.days ?? EVERY_DAY)
     setLink(preset.link)
     setTried(0)
+  }
+
+  // What was filled in for one kind does not carry over to another.
+  const chooseKind = (next: HabitKind) => {
+    if (next !== kind()) {
+      setKind(next)
+      setName("")
+      setItems([])
+      setDays(EVERY_DAY)
+      setLink(undefined)
+      setChores({})
+      setTried(0)
+    }
+    goTo("2")
   }
 
   const group = () => store().groups?.find((g) => g.id === groupId())
@@ -245,51 +241,28 @@ export function HabitForm(props: { habit?: Habit }) {
     />
   )
 
-  // Step 1: name and kind ---------------------------------------------------
+  // Step 1: the kind --------------------------------------------------------
 
-  const NameAndKind = () => (
-    <Screen
-      action={
-        <Button disabled={!name().trim() || !kind()} onClick={() => goTo("2")}>
-          {t("habits.next")}
-        </Button>
-      }
-    >
+  const ChooseKind = () => (
+    <Screen action={null}>
       <BackTitle title={t("habits.add")} onBack={() => navigate("/habits")} />
       <div class="px-5">
-        <Label for={nameId} class="mt-1 mb-2">
-          {t("habits.name")}
-        </Label>
-        <NameInput />
-        <div class="-mx-5 flex gap-1.5 overflow-x-auto px-5 pt-3 pb-2 [scrollbar-width:none]">
-          <For each={PRESETS}>
-            {(preset) => (
-              <Chip color={preset.color} onClick={() => applyPreset(preset)}>
-                {t(`habits.presets.${preset.key}`)}
-              </Chip>
-            )}
-          </For>
-        </div>
-        <Label class="mt-2 mb-2">{t("habits.howToTrack")}</Label>
-        <div class="grid grid-cols-2 gap-3">
-          <For each={HABIT_KINDS}>
+        <Label class="mt-1 mb-3">{t("habits.howToTrack")}</Label>
+        <div class="grid gap-3">
+          <For each={NEW_KINDS}>
             {(k) => (
               <button
                 type="button"
                 aria-label={t(`habits.kind.${k}`)}
-                aria-pressed={kind() === k ? "true" : "false"}
-                onClick={() => {
-                  setKind(k)
-                  setTried(0)
-                }}
+                onClick={() => chooseKind(k)}
                 class={cn(
-                  "cursor-pointer overflow-hidden rounded-[18px] bg-muted text-left transition-[box-shadow,scale] outline-none active:scale-[0.98]",
+                  "grid cursor-pointer grid-cols-2 overflow-hidden rounded-[18px] bg-muted text-left transition-[box-shadow,scale] outline-none active:scale-[0.98]",
                   "focus-visible:shadow-[0_0_0_3px_var(--foreground)]",
                   kind() === k && "shadow-[0_0_0_3px_var(--primary)]"
                 )}
               >
-                <HabitArt scene={k} class="h-[108px]" />
-                <span class="block p-2">
+                <HabitArt scene={k} class="h-full min-h-[150px]" />
+                <span class="block self-center p-2">
                   <b class="mb-1.5 block pl-1 text-[17px]">{t(`habits.kind.${k}`)}</b>
                   <Sample kind={k} />
                 </span>
@@ -435,12 +408,21 @@ export function HabitForm(props: { habit?: Habit }) {
         <BackButton floating onBack={() => (start ? navigate("/habits") : goTo("1"))} />
       </div>
       <div class="px-5 pt-4">
-        <Show when={start} fallback={<h1 class="text-[22px] font-bold break-words">{name()}</h1>}>
-          <h1 class="text-[22px] font-bold">{t("habits.edit")}</h1>
-          <Label for={nameId} class="mt-3 mb-2">
-            {t("habits.name")}
-          </Label>
-          <NameInput />
+        <h1 class="text-[22px] font-bold">{start ? t("habits.edit") : t(`habits.kind.${kind()!}`)}</h1>
+        <Label for={nameId} class="mt-3 mb-2">
+          {t("habits.name")}
+        </Label>
+        <NameInput />
+        <Show when={!start}>
+          <div class="flex flex-wrap gap-1.5 pt-3">
+            <For each={PRESETS.filter((preset) => preset.kind === kind())}>
+              {(preset) => (
+                <Chip color={preset.color} onClick={() => applyPreset(preset)}>
+                  {t(`habits.presets.${preset.key}`)}
+                </Chip>
+              )}
+            </For>
+          </div>
         </Show>
         <Show
           when={kind() !== "tasks"}
@@ -451,7 +433,9 @@ export function HabitForm(props: { habit?: Habit }) {
             </>
           }
         >
-          <Preview />
+          <Show when={name().trim()}>
+            <Preview />
+          </Show>
           <Show when={kind() === "count"}>
             <CountFields />
           </Show>
@@ -657,7 +641,7 @@ export function HabitForm(props: { habit?: Habit }) {
   )
 
   return (
-    <Switch fallback={<NameAndKind />}>
+    <Switch fallback={<ChooseKind />}>
       <Match when={step() === "2"}>
         <Details />
       </Match>
