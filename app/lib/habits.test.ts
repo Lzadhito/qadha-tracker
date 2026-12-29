@@ -3,6 +3,7 @@ import {
   addDays,
   addHabit,
   amountOf,
+  asksReflection,
   choreOn,
   cleanDays,
   currentHabits,
@@ -14,7 +15,10 @@ import {
   isDue,
   isDone,
   keptForMonth,
+  reflectionsOf,
+  removeHabit,
   restartQuit,
+  setReflection,
   setValue,
   settlePending,
   streakOf,
@@ -263,6 +267,31 @@ describe("saving a habit", () => {
       updateHabit(id, { groupId: "g1", each: true }, today)
       expect(Object.keys(currentHabits().pending!)).toEqual([`habit:${id}`, `log:${today}:${id}`])
       expect(habitOn(get(), yesterday).each).toBeFalsy()
+    })
+  })
+
+  describe("reflections", () => {
+    it("asks when a change finishes the day, once a day, and only where switched on", () => {
+      const book = addHabit({ name: "Baca", kind: "count", target: 10, reflect: true }, today)
+      const water = addHabit({ name: "Air", kind: "count", target: 10 }, today)
+      const asks = (habit: Habit, next: number) => asksReflection(currentHabits(), habit, today, next)
+      expect([asks(book, 9), asks(book, 10), asks(water, 10)]).toEqual([false, true, false])
+      setValue(today, book.id, 10)
+      expect(asks(book, 11)).toBe(false)
+      setValue(today, book.id, 0)
+      setReflection(today, book.id, "  Sabar  ")
+      expect(asks(book, 10)).toBe(false)
+      expect(reflectionsOf(currentHabits(), book.id)).toEqual([{ day: today, text: "Sabar" }])
+    })
+
+    it("keeps unsent ones over the server's copy, and drops them with the habit", () => {
+      const { id } = addHabit({ name: "Baca", kind: "check", reflect: true }, today)
+      setReflection(today, id, "baru")
+      const server = { habits: [], logs: {}, reflections: { [today]: { [id]: "lama" }, "2020-01-01": { [id]: "dulu" } } }
+      expect(reflectionsOf(withPending(server, currentHabits()), id).map((r) => r.text)).toEqual(["baru", "dulu"])
+      removeHabit(id)
+      expect(reflectionsOf(currentHabits(), id)).toEqual([])
+      expect(Object.keys(currentHabits().pending!).filter((key) => key.includes(id))).toEqual([`gone:${id}`])
     })
   })
 
