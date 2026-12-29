@@ -440,5 +440,12 @@
     "shareText": "Gabung ke {{group}} di Istiqamah dengan kode {{code}}",
     "groupEmpty": "Belum ada habit di grup ini.",
     "saveName": "Simpan nama"
+  },
+  "install": {
+    "title": "Pasang Istiqamah",
+    "android": "Tambahkan ke layar utama agar terbuka seperti aplikasi.",
+    "ios": "Ketuk Bagikan, lalu \"Tambah ke Layar Utama\".",
+    "install": "Pasang",
+    "notNow": "Nanti"
   }
 }
