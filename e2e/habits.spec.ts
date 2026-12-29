@@ -415,3 +415,38 @@ test("a Side Quest user's past workouts come along on the first visit, and a rem
   await expect(box(page, name)).toHaveCount(0)
   expect(supabase.tables.habits).toEqual([])
 })
+
+test("a Nafahat user's Arabic history comes along on the first visit, and sirah once they read a letter", async ({ app, page, context, supabase }) => {
+  const asked: string[] = []
+  const answer: { arabic: string[]; sirah: string[] } = { arabic: ["2025-03-02", "2026-03-11", TODAY], sirah: [] }
+  await context.route("https://nafahat.lzadhito.com/api/istiqamah**", (route) => {
+    const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization" }
+    if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers })
+    asked.push(new URL(route.request().url()).search)
+    return route.fulfill({ status: 200, headers, contentType: "application/json", body: JSON.stringify(answer) })
+  })
+  const [arabic, sirah] = [app.t("habits.presets.arabic"), app.t("habits.presets.sirah")]
+  const daysOf = (link: string) => {
+    const habit = supabase.tables.habits.find((h) => (h.details as { link?: string }).link === link)
+    return supabase.tables.habit_logs.filter((log) => log.habit_id === habit?.id).map((log) => log.day).sort()
+  }
+  await page.goto("/habits")
+  await expect(page.getByText(app.t("habits.broughtIn", { name: arabic, app: "Nafahat" }))).toBeVisible()
+  await expect(box(page, arabic)).toBeChecked()
+  await expect(box(page, sirah)).toHaveCount(0)
+  await expect.poll(() => supabase.tables.habit_imports).toMatchObject([{ user_id: UID, link: "arabic" }])
+  expect(daysOf("arabic")).toEqual(answer.arabic)
+
+  // A first letter read later brings sirah in; Arabic is not added again.
+  answer.sirah = [TODAY]
+  await page.reload()
+  await expect(box(page, sirah)).toBeChecked()
+  await expect.poll(() => supabase.tables.habit_imports.map((row) => row.link)).toEqual(["arabic", "sirah"])
+  expect(daysOf("sirah")).toEqual([TODAY])
+  expect(supabase.tables.habits).toHaveLength(2)
+
+  // Both are in: from now on only recent days are asked for, once for both.
+  asked.length = 0
+  await page.reload()
+  await expect.poll(() => asked).toEqual(["?since=2026-02-26"])
+})

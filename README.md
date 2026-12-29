@@ -18,7 +18,7 @@ A web app for Muslims to track and manage missed (*qadha*) prayers and Ramadan f
 
 Three habits tick themselves (`app/lib/habit-links.ts`). They can still be ticked by hand, and a day you untick stays that way.
 
-Nobody has to set them up: the first time the Habits page opens and the other app reports days, the habit is added with its whole history. That happens once per habit and account (`habit_imports`, from `supabase/migrations/12_habit_imports.sql`), so a habit you remove is not added again. Until that migration has run, the habits must be added by hand and get the last 14 days.
+Nobody has to set them up: the first time the Habits page opens and the other app reports days, the habit is added with its whole history. That happens once per habit and account (`habit_imports`, from `supabase/migrations/12_habit_imports.sql`), so a habit you remove is not added again. Until that migration has run, the habits must be added by hand and get the last 14 days. Deploy the other apps first: an older Nafahat answers with 31 days at most, and that would be recorded as the whole history.
 
 | Habit | Done on a day with | Needs |
 |---|---|---|
