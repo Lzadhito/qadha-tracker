@@ -82,3 +82,13 @@ describe("fromRows", () => {
     expect(store.logs).toEqual({ "2026-12-26": { e: 1 }, "2026-12-27": { e: 0 } })
   })
 })
+
+describe("the note to yourself", () => {
+  it("is kept only for the member who wrote it", () => {
+    const row = { ...base, id: "n", group_id: "g1", name: "Baca", kind: "check" as const, target: null, since: null, weekdays: [], details: { note: "Bangga!", noteSeen: true } }
+    expect(fromRows({ habits: [row], logs: [] }, "me").habits[0]).toMatchObject({ note: "Bangga!", noteSeen: true })
+    const theirs = fromRows({ habits: [row], logs: [] }, "wife").habits[0]
+    expect(theirs).not.toHaveProperty("note")
+    expect(theirs).not.toHaveProperty("noteSeen")
+  })
+})

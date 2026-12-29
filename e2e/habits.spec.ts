@@ -230,6 +230,7 @@ test("shares a habit that each member does themselves", async ({ app, page, supa
 
   const name = app.t("habits.presets.quran")
   await box(page, name).click()
+  await app.button("habits.reflectSkip").click()
   await expect.poll(() => supabase.tables.habit_member_logs).toMatchObject([{ user_id: UID, day: TODAY, value: 1 }])
   expect(supabase.tables.habit_logs).toHaveLength(0)
   const [{ id }] = supabase.tables.habits
@@ -459,4 +460,114 @@ test("the app cards add their habit and go away once it is there", async ({ app,
   await page.goto("/settings")
   await expect(apps.getByRole("link", { name: "Nafahat" })).toBeVisible()
   await expect(apps.getByRole("link", { name: "Side Quest" })).toHaveCount(0)
+})
+
+test("a note to yourself waits until the habit was kept up for a month", async ({ app, page, supabase }) => {
+  const words = "The hardest part is behind us."
+  await page.goto("/habits")
+  await startNew(app, page, "Read", "check")
+  const field = page.getByRole("textbox", { name: app.t("habits.note") })
+  await expect(field).toHaveAttribute("placeholder", app.t("habits.notePlaceholder"))
+  await field.fill(words)
+  await app.button("habits.save").click()
+  await expect.poll(() => supabase.tables.habits).toMatchObject([{ details: { note: words } }])
+  await expect(page.getByText(words)).toHaveCount(0)
+
+  // The 29 days before today were done; today makes 30
+  const habit_id = supabase.tables.habits[0].id
+  for (let i = 1; i < 30; i++) {
+    const day = new Date(Date.parse(TODAY) - i * 86_400_000).toISOString().slice(0, 10)
+    supabase.tables.habit_logs.push({ habit_id, user_id: UID, day, value: 1 })
+  }
+  await page.reload()
+  await expect(box(page, "Read")).toBeVisible()
+  await expect(page.getByText(words)).toHaveCount(0)
+  await box(page, "Read").click()
+  await expect(page.getByRole("heading", { name: app.t("habits.noteEarned", { name: "Read" }) })).toBeVisible()
+  await expect(page.getByText(words)).toBeVisible()
+
+  await app.button("habits.noteRead").click()
+  await expect(page.getByText(words)).toHaveCount(0)
+  await expect.poll(() => supabase.tables.habits).toMatchObject([{ details: { note: words, noteSeen: true } }])
+  await page.getByRole("button", { name: "Read", exact: true }).click()
+  await expect(page.getByRole("dialog").getByText(words)).toBeVisible()
+})
+
+test("asks what was learned when a reading habit is done, and keeps the answer", async ({ app, page, supabase }) => {
+  await page.goto("/habits")
+  await page.getByRole("link", { name: app.t("habits.add") }).click()
+  await app.button("habits.kind.check").click()
+  await app.button("habits.presets.book").click()
+  await expect(box(page, app.t("habits.reflectAsk"))).toBeChecked()
+  await app.button("habits.save").click()
+
+  const name = app.t("habits.presets.book")
+  const question = page.getByLabel(app.t("habits.reflectQuestion"))
+  await expect(question).toHaveCount(0)
+  await box(page, name).click()
+  await question.fill("Small steps last")
+  await app.button("habits.reflectSave").click()
+  await expect(question).toHaveCount(0)
+  await expect.poll(() => supabase.tables.habit_reflections).toMatchObject([{ user_id: UID, day: TODAY, body: "Small steps last" }])
+  expect(supabase.tables.habits).toMatchObject([{ details: { reflect: true } }])
+
+  await page.reload()
+  await page.getByRole("button", { name, exact: true }).click()
+  await expect(page.getByText("Small steps last")).toBeVisible()
+  await app.button("habits.reflectEdit").click()
+  await expect(question).toHaveValue("Small steps last")
+})
+
+test("skipping the question keeps the tick, and an answer waits while its table is missing", async ({ app, page, supabase }) => {
+  supabase.noReflections = true
+  supabase.tables.habits.push(habit("h1", "Sirah", { details: { reflect: true } }), habit("h2", "Water"))
+  await page.goto("/habits")
+  await box(page, "Water").click()
+  await box(page, "Sirah").click()
+  await app.button("habits.reflectSkip").click()
+  await expect(box(page, "Sirah")).toBeChecked()
+  await expect.poll(() => supabase.tables.habit_logs).toHaveLength(2)
+
+  await box(page, "Sirah").click()
+  await box(page, "Sirah").click()
+  await page.getByLabel(app.t("habits.reflectQuestion")).fill("Patience")
+  await app.button("habits.reflectSave").click()
+  await expect.poll(() => supabase.calls).toContain("POST /rest/v1/habit_reflections")
+  expect(supabase.tables.habit_reflections).toEqual([])
+
+  supabase.noReflections = false
+  await page.reload()
+  await expect.poll(() => supabase.tables.habit_reflections).toMatchObject([{ habit_id: "h1", body: "Patience" }])
+})
+
+test("several notes are paged, by swiping or by the dots", async ({ app, page, supabase }) => {
+  for (const [id, name, note] of [["h1", "Read", "First words"], ["h2", "Walk", "Second words"]]) {
+    supabase.tables.habits.push(habit(id, name, { details: { note } }))
+    for (let i = 0; i < 30; i++) {
+      const day = new Date(Date.parse(TODAY) - i * 86_400_000).toISOString().slice(0, 10)
+      supabase.tables.habit_logs.push({ habit_id: id, user_id: UID, day, value: 1 })
+    }
+  }
+  await page.goto("/habits")
+  const [first, second] = [page.getByText("First words"), page.getByText("Second words")]
+  const dot = (n: number) => app.button("habits.notePage", { n, total: 2 })
+  await expect(first).toBeInViewport()
+  await expect(second).not.toBeInViewport()
+  await expect(dot(1)).toHaveAttribute("aria-current", "true")
+
+  await dot(2).click()
+  await expect(second).toBeInViewport()
+  await expect(first).not.toBeInViewport()
+  await expect(dot(2)).toHaveAttribute("aria-current", "true")
+
+  // A sideways swipe goes back
+  await second.hover()
+  await page.mouse.wheel(-400, 0)
+  await expect(first).toBeInViewport()
+  await expect(dot(1)).toHaveAttribute("aria-current", "true")
+
+  await page.getByRole("button", { name: app.t("habits.noteRead") }).first().click()
+  await expect(first).toHaveCount(0)
+  await expect(second).toBeInViewport()
+  await expect(dot(1)).toHaveCount(0)
 })
