@@ -20,11 +20,26 @@
   },
   "auth": {
     "title": "Istiqamah",
-    "subtitle": "Cicil qadha-mu, sedikit demi sedikit",
+    "subtitle": "Kebiasaan baik, dijaga setiap hari",
     "continueGoogle": "Lanjut dengan Google",
     "failed": "Gagal masuk. Periksa koneksimu, lalu coba lagi.",
     "privacy": "Dengan melanjutkan, kamu menyetujui kebijakan privasi kami.",
     "signingIn": "Sedang masuk..."
+  },
+  "welcome": {
+    "title": "Mulai dari satu kebiasaan kecil",
+    "subtitle": "Pilih yang ingin kamu jaga. Bisa diubah kapan saja.",
+    "start": "Mulai",
+    "own": "Tulis sendiri",
+    "skip": "Lewati dulu",
+    "qadha": "Punya salat yang perlu diqadha? Tab Qadha siap kapan pun kamu mau."
+  },
+  "qadhaIntro": {
+    "title": "Lunasi qadha-mu",
+    "subtitle": "Opsional. Atur saat kamu sudah siap.",
+    "body": "Jawab beberapa pertanyaan untuk memperkirakan utang salat dan puasamu, lalu catat setiap kali kamu menggantinya.",
+    "private": "Jawabanmu tetap di perangkat ini. Hanya totalnya yang disimpan ke akunmu.",
+    "start": "Atur qadha"
   },
   "prayers": {
     "subuh": "Subuh",
@@ -143,7 +158,7 @@
   "about": {
     "title": "Tentang",
     "howWeHandle": "Cara kami menangani datamu",
-    "p1": "Kami menyimpan jumlah shalat dan puasa yang masih kamu hutang, tanggal kamu mencatat, dan profil dasarmu. Tidak lebih.",
+    "p1": "Kami menyimpan kebiasaanmu dan hari-hari yang kamu tandai. Jika kamu mengatur qadha, kami juga menyimpan jumlah utang salat dan puasa beserta tanggal kamu mencatatnya, dan profil dasarmu.",
     "p2": "Kami tidak bertanya kenapa shalat atau puasa terlewat. Tidak ada catatan. Tidak ada pelacakan. Itu urusanmu dengan Allah.",
     "p3": "Data kamu terenkripsi dan hanya kamu yang bisa membacanya. Kamu bisa mengekspor atau menghapus akun kapan saja dari Pengaturan → Data.",
     "version": "Istiqamah v0.1.0",

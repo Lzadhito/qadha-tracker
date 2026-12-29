@@ -27,6 +27,8 @@ test("starts offline with the last known counts", async ({ app, page, supabase }
   await installShell(app)
   await goOffline(app, supabase)
   await page.goto("/")
+  await expect(app.heading("habits.title")).toBeVisible()
+  await page.getByRole("link", { name: app.t("nav.qadha") }).click()
   await expect(app.homeTitle()).toBeVisible()
   await app.expectRemaining("subuh", 10)
 })
@@ -90,7 +92,7 @@ test.describe("a new deploy", () => {
     server = spawn("bun", ["scripts/serve.mjs"], { env: { ...process.env, SERVE_DIR: dir, PORT: String(port) } })
     const url = `http://localhost:${port}/`
     await expect.poll(() => fetch(url).then((r) => r.ok, () => false)).toBe(true)
-    await page.goto(url)
+    await page.goto(`${url}log`)
     await expect(app.homeTitle()).toBeVisible()
     await page.evaluate(() => navigator.serviceWorker.ready)
     await page.reload()

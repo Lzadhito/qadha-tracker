@@ -8,7 +8,7 @@ test.describe("signed out", () => {
   test.use({ signedIn: false })
 
   test("protected pages lead to sign-in, which goes to Google", async ({ app, page }) => {
-    for (const path of ["/", "/log", "/history", "/settings/data", "/onboarding/basics", "/auth/sign-up"]) {
+    for (const path of ["/", "/welcome", "/log", "/history", "/settings/data", "/onboarding/basics", "/auth/sign-up"]) {
       await page.goto(path)
       await expect(page).toHaveURL(/\/auth\/sign-in$/)
     }
@@ -24,12 +24,12 @@ test.describe("signed out", () => {
   test("a Google sign-in lets in a returning user", async ({ app, page, supabase, lang }) => {
     supabase.tables.profiles.push({ user_id: UID, locale: lang, onboarded_at: "2026-01-01T00:00:00Z" })
     await page.goto(`/auth/callback${hash}`)
-    await expect(app.homeTitle()).toBeVisible()
+    await expect(app.heading("habits.title")).toBeVisible()
   })
 
-  test("a Google sign-in takes a new user to onboarding", async ({ app, page, supabase }) => {
+  test("a Google sign-in takes a new user to the welcome screen", async ({ app, page, supabase }) => {
     await page.goto(`/auth/callback${hash}`)
-    await expect(app.heading("onboarding.basics.title")).toBeVisible()
+    await expect(app.heading("welcome.title")).toBeVisible()
     expect(supabase.tables.profiles).toHaveLength(1)
   })
 
@@ -37,7 +37,7 @@ test.describe("signed out", () => {
     supabase.tables.profiles.push({ user_id: UID, locale: lang, onboarded_at: "2026-01-01T00:00:00Z" })
     await page.addInitScript((key) => localStorage.setItem(`${key}-code-verifier`, JSON.stringify("verifier")), SESSION_KEY)
     await page.goto("/auth/callback?code=abc")
-    await expect(app.homeTitle()).toBeVisible()
+    await expect(app.heading("habits.title")).toBeVisible()
   })
 })
 
@@ -53,7 +53,7 @@ test("an onboarded user on a new device is not sent to onboarding by a failed ch
   await expect(page.getByText(app.t("common.loadFailed"))).toBeVisible({ timeout: 15_000 })
   supabase.offline = false
   await app.button("common.retry").click()
-  await expect(app.homeTitle()).toBeVisible()
+  await expect(app.heading("habits.title")).toBeVisible()
 })
 
 test("changes the language and name in settings", async ({ app, page, supabase, lang }) => {
