@@ -43,6 +43,8 @@ export interface Habit {
   // shared: the group it belongs to; ownerId is the user who made it (missing = this phone's own)
   groupId?: string
   ownerId?: string
+  // The day it was made (WIB), from the server; missing until it first syncs
+  createdOn?: string
   // shared: true = every member does it themselves; otherwise once is enough for the whole group
   each?: boolean
   // What the habit asked for before it was edited, oldest first
@@ -328,7 +330,7 @@ export function cleanDays(habit: Habit, today: string): number {
 }
 
 // In `bits`, -1 is an item that has none yet.
-export type NewHabit = Omit<Habit, "id" | "ownerId" | "past">
+export type NewHabit = Omit<Habit, "id" | "ownerId" | "createdOn" | "past">
 
 // Gives new items a bit that is not in `taken`, the ones that already meant something.
 function assignBits(wanted: (number | undefined)[], taken: number[]): number[] {
@@ -402,8 +404,8 @@ export function updateHabit(id: string, change: Partial<NewHabit>, today = wibDa
   const oldBits = itemBits(old)
   // A plain habit's "done" is bit 0, which must not become the first item of a new list.
   const taken = oldBits.length > 0 ? oldBits : [0]
-  const { past = [], ownerId } = old
-  const next: Habit = { id, ...(ownerId ? { ownerId } : {}), ...tidy({ ...old, bits: oldBits, ...change }, today, taken) }
+  const { past = [], ownerId, createdOn } = old
+  const next: Habit = { id, ...(ownerId ? { ownerId } : {}), ...(createdOn ? { createdOn } : {}), ...tidy({ ...old, bits: oldBits, ...change }, today, taken) }
   const rules = rulesOf(old)
   const changed = JSON.stringify(rules) !== JSON.stringify(rulesOf(next))
   // A second edit on the same day replaces rules that no finished day has used.

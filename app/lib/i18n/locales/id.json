@@ -274,6 +274,20 @@
     "previous": "Bulan sebelumnya",
     "next": "Bulan berikutnya"
   },
+  "habitCalendar": {
+    "title": "Perkembanganmu",
+    "week": "Minggu",
+    "month": "Bulan",
+    "year": "Tahun",
+    "previousYear": "Tahun sebelumnya",
+    "nextYear": "Tahun berikutnya",
+    "fullDays_one": "{{count}} hari penuh",
+    "fullDays_other": "{{count}} hari penuh",
+    "less": "Sedikit",
+    "more": "Penuh",
+    "done": "Selesai",
+    "notDone": "Belum"
+  },
   "habits": {
     "title": "Habit",
     "empty": "Mau jaga kebiasaan apa?",
