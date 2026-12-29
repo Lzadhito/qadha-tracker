@@ -1,5 +1,5 @@
 import { createSignal, For, onSettled, Show } from "solid-js"
-import { ChevronRight, Plus, Users } from "@lucide/solid"
+import { ChevronRight, Plus, SlidersHorizontal, Users } from "@lucide/solid"
 import { toast } from "solid-sonner"
 import { Sunrise } from "~/components/habits/art"
 import { HabitCalendar } from "~/components/habits/calendar"
@@ -41,6 +41,13 @@ function Hero(props: { quit?: Habit; mine: boolean; store: HabitStore; today: st
     <header class="relative h-[206px] overflow-hidden">
       <Sunrise />
       <h1 class="sr-only">{t("habits.title")}</h1>
+      <a
+        href="/settings"
+        aria-label={t("nav.settings")}
+        class={cn("absolute top-2 right-2.5 z-10 grid size-11 place-items-center rounded-lg", focusRing)}
+      >
+        <SlidersHorizontal class="size-[22px]" />
+      </a>
       <div class="relative px-5 pt-4.5">
         <Show
           when={props.quit}

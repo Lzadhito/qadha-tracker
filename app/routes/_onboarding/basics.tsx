@@ -16,7 +16,12 @@ export default function Basics() {
   }
 
   return (
-    <Step title={t("onboarding.basics.title")} subtitle={t("onboarding.basics.subtitle")} onNext={next}>
+    <Step
+      title={t("onboarding.basics.title")}
+      subtitle={t("onboarding.basics.subtitle")}
+      back="/log"
+      onNext={next}
+    >
       <Field label={t("onboarding.basics.birthYear")}>
         {(id) => (
           <Input

@@ -20,11 +20,26 @@
   },
   "auth": {
     "title": "Istiqamah",
-    "subtitle": "Make up your qadha, little by little",
+    "subtitle": "Small good habits, kept every day",
     "continueGoogle": "Continue with Google",
     "privacy": "By continuing, you agree to our privacy policy.",
     "failed": "Sign-in failed. Check your connection and try again.",
     "signingIn": "Signing in..."
+  },
+  "welcome": {
+    "title": "Start with one small habit",
+    "subtitle": "Pick what you want to keep. You can change it any time.",
+    "start": "Start",
+    "own": "Write my own",
+    "skip": "Skip for now",
+    "qadha": "Have missed prayers to make up? The Qadha tab is there when you want it."
+  },
+  "qadhaIntro": {
+    "title": "Make up your qadha",
+    "subtitle": "Optional. Set it up when you are ready.",
+    "body": "Answer a few questions to estimate the prayers and fasts you owe, then log them as you make them up.",
+    "private": "Your answers stay on this device. Only the totals are saved to your account.",
+    "start": "Set up qadha"
   },
   "prayers": {
     "subuh": "Fajr",
@@ -134,6 +149,7 @@
     "intro3": "Your data is encrypted at rest. Only you can read it.",
     "export": "Export all data (JSON)",
     "exporting": "Exporting...",
+    "exportFailed": "Couldn't export. Check your connection and try again.",
     "deleteAccount": "Delete account & all data",
     "deleteConfirm": "Delete account?",
     "deleteDescription": "This permanently deletes your account and all data — prayers, fasts, profile. This cannot be undone.",
@@ -143,7 +159,7 @@
   "about": {
     "title": "About",
     "howWeHandle": "How we handle your data",
-    "p1": "We store the count of prayers and fasts you owe, the dates you logged actions, and your basic profile. Nothing else.",
+    "p1": "We store your habits and the days you marked them. If you set up qadha, we also store the count of prayers and fasts you owe and the dates you logged them, plus your basic profile.",
     "p2": "We do not ask why a prayer or fast was missed. We do not store notes. We do not track patterns. That is between you and Allah.",
     "p3": "Your data is encrypted at rest and only you can read it. You can export it or delete your account at any time from Settings → Data.",
     "version": "Istiqamah v0.1.0",

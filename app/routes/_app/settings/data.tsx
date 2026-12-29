@@ -1,5 +1,6 @@
 import { createSignal } from "solid-js"
 import { useNavigate } from "@solidjs/router"
+import { toast } from "solid-sonner"
 import { Page } from "~/components/screens"
 import { Button } from "~/components/ui/button"
 import { ConfirmButton } from "~/components/ui/confirm-dialog"
@@ -8,16 +9,39 @@ import { t } from "~/lib/i18n"
 import { getLocalProfile } from "~/lib/local-profile"
 import { getSupabase } from "~/lib/supabase"
 
+const PAGE = 1000 // Supabase returns at most this many rows per request
+
+// Every row, or an error: a file with rows silently missing would look complete.
+async function allRows(page: (from: number, to: number) => PromiseLike<{ data: unknown[] | null; error: unknown }>) {
+  const rows: unknown[] = []
+  for (;;) {
+    const { data, error } = await page(rows.length, rows.length + PAGE - 1)
+    if (error) throw error
+    rows.push(...(data ?? []))
+    if ((data?.length ?? 0) < PAGE) return rows
+  }
+}
+
 async function exportData() {
   const supabase = await getSupabase()
   const { data } = await supabase.auth.getSession()
   if (!data.session) return
 
   const uid = data.session.user.id
-  const [profile, prayerLedger, fastingLedger] = await Promise.all([
+  // Only this user's own rows: a shared group's other members are not theirs to export.
+  const own = (table: string, order: string) =>
+    allRows((from, to) => {
+      let query = supabase.from(table).select("*").eq("user_id", uid)
+      for (const column of order.split(",")) query = query.order(column)
+      return query.range(from, to)
+    })
+  const [profile, prayerLedger, fastingLedger, habits, habitLogs, sharedHabitLogs] = await Promise.all([
     supabase.from("profiles").select("*").eq("user_id", uid).single(),
-    supabase.from("prayer_ledger").select("*").eq("user_id", uid),
-    supabase.from("fasting_ledger").select("*").eq("user_id", uid),
+    own("prayer_ledger", "id"),
+    own("fasting_ledger", "id"),
+    own("habits", "id"),
+    own("habit_logs", "day,habit_id"),
+    own("habit_member_logs", "day,habit_id"),
   ])
 
   const json = JSON.stringify(
@@ -25,8 +49,11 @@ async function exportData() {
       exported_at: new Date().toISOString(),
       local_profile: getLocalProfile(),
       profile: profile.data,
-      prayer_ledger: prayerLedger.data,
-      fasting_ledger: fastingLedger.data,
+      prayer_ledger: prayerLedger,
+      fasting_ledger: fastingLedger,
+      habits,
+      habit_logs: habitLogs,
+      habit_member_logs: sharedHabitLogs,
     },
     null,
     2
@@ -48,6 +75,8 @@ export default function Data() {
     setExporting(true)
     try {
       await exportData()
+    } catch {
+      toast.error(t("data.exportFailed"))
     } finally {
       setExporting(false)
     }

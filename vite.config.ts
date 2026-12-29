@@ -19,7 +19,7 @@ export default defineConfig({
         id: "/",
         name: "Istiqamah",
         short_name: "Istiqamah",
-        description: "Track your missed prayers and fasts",
+        description: "Keep daily habits and make up missed prayers",
         start_url: "/",
         scope: "/",
         display: "standalone",

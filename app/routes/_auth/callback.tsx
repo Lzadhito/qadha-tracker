@@ -8,7 +8,7 @@ async function resolvePostAuth(userId: string) {
   const supabase = await getSupabase()
   const { data: profile } = await supabase
     .from("profiles")
-    .select("user_id, onboarded_at")
+    .select("user_id")
     .eq("user_id", userId)
     .single()
 
@@ -16,9 +16,9 @@ async function resolvePostAuth(userId: string) {
     await supabase
       .from("profiles")
       .insert({ user_id: userId, locale: locale(), timezone: "Asia/Jakarta" })
-    return "/onboarding/basics"
   }
-  return profile.onboarded_at ? "/" : "/onboarding/basics"
+  // Home sends a new user on to the welcome screen.
+  return "/"
 }
 
 export default function Callback() {

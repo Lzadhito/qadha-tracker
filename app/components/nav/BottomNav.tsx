@@ -24,14 +24,22 @@ function Arch(props: { class?: string }) {
 }
 
 const TABS = [
-  { href: "/log", label: "nav.qadha", icon: Arch },
   { href: "/habits", label: "nav.habits", icon: SquareCheck },
+  { href: "/log", label: "nav.qadha", icon: Arch },
 ] as const
 
-// Fixed to the bottom of every signed-in screen: the qadha log and the habit tracker.
+// The tab last looked at: settings belongs to neither, so it keeps this one lit and returns to it.
+let tab: (typeof TABS)[number]["href"] = "/habits"
+export const lastTab = () => tab
+
+// Fixed to the bottom of every signed-in screen: the habit tracker and the qadha log.
 export function BottomNav() {
   const location = useLocation()
-  const current = () => (location.pathname.startsWith("/habits") ? "/habits" : "/log")
+  const current = () => {
+    if (/^\/(log|history)/.test(location.pathname)) tab = "/log"
+    else if (location.pathname.startsWith("/habits")) tab = "/habits"
+    return tab
+  }
 
   return (
     <nav

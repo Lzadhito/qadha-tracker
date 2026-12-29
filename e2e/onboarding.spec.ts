@@ -10,6 +10,12 @@ test.beforeEach(({ supabase }) => {
 
 test("a man estimates by life phases", async ({ app, page, supabase }) => {
   await page.goto("/")
+  // A new user starts with habits; qadha is set up from its own tab.
+  await expect(app.heading("welcome.title")).toBeVisible()
+  await app.button("welcome.skip").click()
+  await page.getByRole("link", { name: app.t("nav.qadha") }).click()
+  await expect(app.heading("qadhaIntro.title")).toBeVisible()
+  await page.getByRole("link", { name: app.t("qadhaIntro.start") }).click()
   await expect(app.heading("onboarding.basics.title")).toBeVisible()
   await page.getByLabel(app.t("onboarding.basics.birthYear")).fill("2000")
   await app.button("common.next").click()
@@ -81,4 +87,34 @@ test("a woman gives exact counts and period details", async ({ app, page, supaba
   expect(supabase.added("fasting_ledger", "baseline").map((r) => r.amount)).toEqual([132])
   const stored = await page.evaluate(() => ({ ...localStorage }))
   expect(stored).toMatchObject({ qadha_gender: "female", qadha_avg_period_ramadan: "7" })
+})
+
+test("a new user picks habits first and is not asked about qadha", async ({ app, page, supabase }) => {
+  await page.goto("/")
+  await expect(app.heading("welcome.title")).toBeVisible()
+  await expect(app.button("welcome.start")).toBeDisabled()
+  await app.button("habits.presets.water").click()
+  await app.button("habits.presets.quran").click()
+  await app.button("welcome.start").click()
+  await expect(app.heading("habits.title")).toBeVisible()
+  await expect.poll(() => supabase.tables.habits.map((h) => h.kind)).toEqual(["count", "count"])
+  expect(supabase.tables.profiles[0].onboarded_at).toBeNull()
+
+  await page.reload()
+  await expect(app.heading("habits.title")).toBeVisible()
+  await page.goto("/history")
+  await expect(app.heading("qadhaIntro.title")).toBeVisible()
+  await page.goto("/settings")
+  await expect(app.heading("settings.title")).toBeVisible()
+  await expect(app.button("log.adjustRemaining")).toHaveCount(0)
+})
+
+test("leaving the qadha setup goes back to its tab and saves nothing", async ({ app, page, supabase }) => {
+  await page.goto("/")
+  await app.button("welcome.skip").click()
+  await page.getByRole("link", { name: app.t("nav.qadha") }).click()
+  await page.getByRole("link", { name: app.t("qadhaIntro.start") }).click()
+  await page.getByRole("link", { name: app.t("common.back") }).click()
+  await expect(app.heading("qadhaIntro.title")).toBeVisible()
+  expect(supabase.tables.profiles[0].onboarded_at).toBeNull()
 })
