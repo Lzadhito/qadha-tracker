@@ -35,13 +35,18 @@ async function exportData() {
       for (const column of order.split(",")) query = query.order(column)
       return query.range(from, to)
     })
-  const [profile, prayerLedger, fastingLedger, habits, habitLogs, sharedHabitLogs] = await Promise.all([
+  const [profile, prayerLedger, fastingLedger, habits, habitLogs, sharedHabitLogs, reflections] = await Promise.all([
     supabase.from("profiles").select("*").eq("user_id", uid).single(),
     own("prayer_ledger", "id"),
     own("fasting_ledger", "id"),
     own("habits", "id"),
     own("habit_logs", "day,habit_id"),
     own("habit_member_logs", "day,habit_id"),
+    // Missing until migration 13 has run, which must not stop the export of the rest.
+    own("habit_reflections", "day,habit_id").catch((error: { code?: string }) => {
+      if (error.code === "PGRST205") return []
+      throw error
+    }),
   ])
 
   const json = JSON.stringify(
@@ -54,6 +59,7 @@ async function exportData() {
       habits,
       habit_logs: habitLogs,
       habit_member_logs: sharedHabitLogs,
+      habit_reflections: reflections,
     },
     null,
     2

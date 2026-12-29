@@ -16,6 +16,7 @@ import {
   peopleOf,
   Screen,
   SmallTick,
+  TickButton,
   TINTS,
   type Person,
 } from "~/components/habits/parts"
@@ -33,6 +34,7 @@ import {
   itemBits,
   linkOf,
   MAX_ITEMS,
+  MAX_NOTE,
   startingChores,
   updateHabit,
   useHabitStore,
@@ -61,17 +63,18 @@ interface Preset {
   items?: number
   days?: number[]
   link?: HabitLink
+  reflect?: boolean
 }
 
 const [BLUE, YELLOW, PINK, PEACH, LAVENDER] = TINTS.map((tint) => tint.fill)
 
 const PRESETS: Preset[] = [
   { key: "workout", color: LAVENDER, kind: "check", days: LINKS.workout.weekdays, link: "workout" },
-  { key: "nafahat", color: YELLOW, kind: "check", link: "nafahat" },
+  { key: "nafahat", color: YELLOW, kind: "check", link: "nafahat", reflect: true },
   { key: "prayer", color: PINK, kind: "check", items: 0 },
-  { key: "book", color: YELLOW, kind: "count", target: 10, unit: 1 },
+  { key: "book", color: YELLOW, kind: "count", target: 10, unit: 1, reflect: true },
   { key: "fast", color: LAVENDER, kind: "check", days: [1, 4] },
-  { key: "quran", color: BLUE, kind: "count", target: 2, unit: 1 },
+  { key: "quran", color: BLUE, kind: "count", target: 2, unit: 1, reflect: true },
   { key: "smoke", color: YELLOW, kind: "quit" },
   { key: "house", color: PEACH, kind: "tasks" },
   { key: "dhikr", color: PINK, kind: "check", items: 1 },
@@ -161,6 +164,7 @@ export function HabitForm(props: { habit?: Habit }) {
   const nameId = createUniqueId()
   const targetId = createUniqueId()
   const sinceId = createUniqueId()
+  const noteId = createUniqueId()
   onSettled(() => startHabitSync())
 
   const [name, setName] = createSignal(start?.name ?? "")
@@ -169,6 +173,7 @@ export function HabitForm(props: { habit?: Habit }) {
   const [unit, setUnit] = createSignal(start ? (start.unit ?? "") : unitNames()[0])
   const [items, setItems] = createSignal<ItemRow[]>(start ? toRows(start.items ?? [], itemBits(start)) : [])
   const [link, setLink] = createSignal<HabitLink | undefined>(start && linkOf(start))
+  const [reflect, setReflect] = createSignal(!!start?.reflect)
   const [days, setDays] = createSignal(start?.weekdays?.length ? start.weekdays : EVERY_DAY)
   const [chores, setChores] = createSignal<Record<number, string>>(start ? startingChores(start) : {})
   const [since, setSince] = createSignal(start?.since ?? today)
@@ -176,6 +181,7 @@ export function HabitForm(props: { habit?: Habit }) {
   // undefined: the usual way for the kind (chores once for all, the rest each their own)
   const [each, setEach] = createSignal<boolean | undefined>(start?.groupId ? !!start.each : undefined)
   const [who, setWho] = createSignal<Record<number, string>>(start?.who ?? {})
+  const [note, setNote] = createSignal(start?.note ?? "")
   // What was tapped in the live preview
   const [tried, setTried] = createSignal(0)
   const [together, setTogether] = createSignal(false)
@@ -202,12 +208,14 @@ export function HabitForm(props: { habit?: Habit }) {
     unit: unit(),
     items: kind() === "check" ? writtenItems().map((item) => item.text) : undefined,
     link: kind() === "check" ? link() : undefined,
+    reflect: reflect(),
     since: since() || today,
     weekdays: days(),
     chores: chores(),
     who: who(),
     groupId: groupId(),
     each: isEach(),
+    note: note(),
   })
   const ready = () =>
     !!name().trim() &&
@@ -227,6 +235,7 @@ export function HabitForm(props: { habit?: Habit }) {
     setItems(preset.items === undefined ? [] : toRows(itemSets()[preset.items]))
     setDays(preset.days ?? EVERY_DAY)
     setLink(preset.link)
+    setReflect(!!preset.reflect)
     setTried(0)
   }
 
@@ -484,8 +493,31 @@ export function HabitForm(props: { habit?: Habit }) {
               label={weekdayName}
               onToggle={(day) => setDays((all) => (all.includes(day) ? all.filter((d) => d !== day) : [...all, day]))}
             />
+            <div class="mt-6 flex items-center justify-between gap-3">
+              <div>
+                <Label>{t("habits.reflectAsk")}</Label>
+                <p class="mt-0.5 text-sm text-muted-foreground">{t("habits.reflectAskHint")}</p>
+              </div>
+              <TickButton checked={reflect()} label={t("habits.reflectAsk")} onChange={setReflect} />
+            </div>
           </Show>
         </Show>
+        <Label for={noteId} class="mt-6 mb-1">
+          {t("habits.note")}
+        </Label>
+        <p id={`${noteId}-hint`} class="mb-2 text-[15px] text-muted-foreground">
+          {t("habits.noteHint")}
+        </p>
+        <textarea
+          id={noteId}
+          aria-describedby={`${noteId}-hint`}
+          class={cn(inputClass, "block h-auto resize-none py-2.5")}
+          rows="4"
+          maxlength={MAX_NOTE}
+          placeholder={t("habits.notePlaceholder")}
+          value={note()}
+          onInput={(e) => setNote(e.currentTarget.value)}
+        />
         <button
           type="button"
           disabled={!ready()}

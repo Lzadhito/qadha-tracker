@@ -33,6 +33,8 @@ export interface Habit {
   bits?: number[]
   // check without items: the app that marks the days, which cannot be done by hand (see habit-links.ts)
   link?: HabitLink | OldLink
+  // check and count: ask what was learned once the day is done
+  reflect?: boolean
   // quit: dateKey the streak started (WIB)
   since?: string
   // Days it is due: 0 = Sunday .. 6 = Saturday (WIB). Missing or empty = every day, except for tasks.
@@ -47,6 +49,9 @@ export interface Habit {
   createdOn?: string
   // shared: true = every member does it themselves; otherwise once is enough for the whole group
   each?: boolean
+  // The owner's words to themselves, shown after a month of keeping the habit up; noteSeen once read
+  note?: string
+  noteSeen?: boolean
   // What the habit asked for before it was edited, oldest first
   past?: PastRules[]
 }
@@ -61,6 +66,9 @@ export interface PastRules extends Pick<Habit, "target" | "bits" | "weekdays" | 
 const MAX_PAST = 20
 
 export const MAX_ITEMS = 10
+export const MAX_NOTE = 280
+const NOTE_DAYS = 30
+export const MAX_REFLECTION = 2000
 
 export interface HabitMember {
   id: string
@@ -78,15 +86,19 @@ export interface HabitGroup {
 
 // dateKey -> habit id -> value. A check or task is 1 when done; a count is the amount so far.
 export type HabitLogs = Record<string, Record<string, number>>
+// dateKey -> habit id -> what this user wrote that day; empty = cleared
+export type HabitReflections = Record<string, Record<string, string>>
 
 export interface HabitStore {
   habits: Habit[]
   logs: HabitLogs
+  // This user's own; never shown to a group
+  reflections?: HabitReflections
   groups?: HabitGroup[]
   // Today's values of the other members, by user id, for habits that each does themselves
   others?: Record<string, HabitLogs>
-  // Changes the server does not have yet: "habit:<id>", "gone:<id>" or "log:<day>:<habit id>", each
-  // with a token that changes on every edit, so an edit made while syncing is not taken as sent.
+  // Changes the server does not have yet: "habit:<id>", "gone:<id>", "log:<day>:<habit id>" or
+  // "reflection:<day>:<habit id>", each with a token that changes on every edit, so an edit made while syncing is not taken as sent.
   pending?: Record<string, string>
   // The account this copy belongs to; unset until it first syncs.
   uid?: string
@@ -115,6 +127,9 @@ function allPending(s: HabitStore): Record<string, string> {
   const keys = s.habits.filter((h) => !h.ownerId || h.ownerId === s.uid).map((h) => `habit:${h.id}`)
   for (const [day, values] of Object.entries(s.logs)) {
     for (const [id, value] of Object.entries(values)) if (value > 0) keys.push(`log:${day}:${id}`)
+  }
+  for (const [day, texts] of Object.entries(s.reflections ?? {})) {
+    for (const id of Object.keys(texts)) keys.push(`reflection:${day}:${id}`)
   }
   return Object.fromEntries(keys.map((key) => [key, "first"]))
 }
@@ -180,31 +195,35 @@ export function forgetSyncedHabits() {
 export function withPending(server: HabitStore, local: HabitStore): HabitStore {
   let habits = [...server.habits]
   let logs = { ...server.logs }
+  let reflections = { ...server.reflections }
   for (const key of Object.keys(local.pending ?? {})) {
     const [kind, first, id] = key.split(":")
     if (kind === "gone") {
       habits = habits.filter((h) => h.id !== first)
       logs = withoutHabit(logs, first)
+      reflections = withoutHabit(reflections, first)
     } else if (kind === "habit") {
       const mine = local.habits.find((h) => h.id === first)
       if (!mine) continue
       habits = habits.some((h) => h.id === first)
         ? habits.map((h) => (h.id === first ? mine : h))
         : [...habits, mine]
+    } else if (kind === "reflection") {
+      reflections[first] = { ...reflections[first], [id]: reflectionOn(local, first, id) }
     } else {
       logs[first] = { ...logs[first], [id]: valueOn(local, first, id) }
     }
   }
-  return { ...server, habits, logs, pending: local.pending, uid: local.uid }
+  return { ...server, habits, logs, reflections, pending: local.pending, uid: local.uid }
 }
 
 export function applyServerHabits(server: HabitStore) {
   save({ ...withPending(server, current), loaded: true })
 }
 
-function withoutHabit(logs: HabitLogs, id: string): HabitLogs {
-  const kept: HabitLogs = {}
-  for (const [day, values] of Object.entries(logs)) {
+function withoutHabit<Value>(byDay: Record<string, Record<string, Value>>, id: string): Record<string, Record<string, Value>> {
+  const kept: Record<string, Record<string, Value>> = {}
+  for (const [day, values] of Object.entries(byDay)) {
     const rest = Object.fromEntries(Object.entries(values).filter(([habitId]) => habitId !== id))
     if (Object.keys(rest).length) kept[day] = rest
   }
@@ -307,26 +326,68 @@ export function valueOn(s: HabitStore, dateKey: string, habitId: string): number
   return s.logs[dateKey]?.[habitId] ?? 0
 }
 
-// Consecutive due days done, ending today. Today does not break a streak until it is over,
-// so a day still in progress counts from yesterday.
-export function streakOf(s: HabitStore, habit: Habit, today: string): number {
+export function reflectionOn(s: HabitStore, dateKey: string, habitId: string): string {
+  return s.reflections?.[dateKey]?.[habitId] ?? ""
+}
+
+// Everything written about a habit, newest first.
+export function reflectionsOf(s: HabitStore, habitId: string): { day: string; text: string }[] {
+  return Object.keys(s.reflections ?? {})
+    .sort()
+    .reverse()
+    .map((day) => ({ day, text: reflectionOn(s, day, habitId) }))
+    .filter(({ text }) => text)
+}
+
+// Whether to ask what was learned: this change finishes the day, and nothing was written yet.
+export function asksReflection(s: HabitStore, habit: Habit, dateKey: string, next: number): boolean {
+  return (
+    !!habit.reflect &&
+    !isDone(habit, valueOn(s, dateKey, habit.id)) &&
+    isDone(habit, next) &&
+    !reflectionOn(s, dateKey, habit.id)
+  )
+}
+
+// Consecutive due days done, ending today, and the first of them. Today does not break a streak
+// until it is over, so a day still in progress counts from yesterday.
+function streak(s: HabitStore, habit: Habit, today: string): { count: number; first?: string; end: string } {
   const doneOn = (dateKey: string) => isDone(habitOn(habit, dateKey), valueOn(s, dateKey, habit.id))
   let count = 0
-  let day = today
-  if (!doneOn(today) && isDue(habit, today)) day = addDays(today, -1)
+  let first: string | undefined
+  const end = !doneOn(today) && isDue(habit, today) ? addDays(today, -1) : today
+  let day = end
   for (let i = 0; i < 366; i++) {
     if (countsOn(s, habit, day)) {
       if (!doneOn(day)) break
       count++
+      first = day
     }
     day = addDays(day, -1)
   }
-  return count
+  return { count, first, end }
+}
+
+export function streakOf(s: HabitStore, habit: Habit, today: string): number {
+  return streak(s, habit, today).count
 }
 
 // Days since the streak started; 0 on the day it started.
 export function cleanDays(habit: Habit, today: string): number {
   return habit.since ? Math.max(0, daysBetween(habit.since, today)) : 0
+}
+
+// Whether the habit was kept up for a month: 30 days in which no due day was missed, however few of
+// them were due.
+export function keptForMonth(s: HabitStore, habit: Habit, today: string): boolean {
+  if (habit.kind === "quit") return cleanDays(habit, today) >= NOTE_DAYS
+  const { first, end } = streak(s, habit, today)
+  return !!first && daysBetween(first, end) + 1 >= NOTE_DAYS
+}
+
+// The note, once it was earned. A streak that breaks later does not hide it again.
+export function earnedNote(s: HabitStore, habit: Habit, today: string): string | undefined {
+  return habit.note && (habit.noteSeen || keptForMonth(s, habit, today)) ? habit.note : undefined
 }
 
 // In `bits`, -1 is an item that has none yet.
@@ -355,6 +416,7 @@ function tidy(input: NewHabit, today: string, taken: number[] = []): NewHabit {
   const items = rows.map((row) => row.text)
   const bits = assignBits(rows.map((row) => row.bit), taken)
   const unit = input.unit?.trim()
+  const note = input.note?.trim()
   const chores = Object.fromEntries(
     Object.entries(input.chores ?? {}).flatMap(([day, text]) => (text.trim() ? [[day, text.trim()]] : []))
   )
@@ -367,6 +429,7 @@ function tidy(input: NewHabit, today: string, taken: number[] = []): NewHabit {
     ...(kind === "check" && items.length > 0 ? { items } : {}),
     ...(kind === "check" && bits.some((bit, i) => bit !== i) ? { bits } : {}),
     ...(kind === "check" && items.length === 0 && input.link ? { link: input.link } : {}),
+    ...((kind === "check" || kind === "count") && input.reflect ? { reflect: true } : {}),
     ...(kind === "quit" ? { since: input.since && input.since < today ? input.since : today } : {}),
     ...(kind === "tasks"
       ? Object.keys(chores).length > 0
@@ -377,6 +440,7 @@ function tidy(input: NewHabit, today: string, taken: number[] = []): NewHabit {
         : {}),
     ...(groupId ? { groupId } : {}),
     ...(groupId && input.each && kind !== "quit" ? { each: true } : {}),
+    ...(note ? { note, ...(input.noteSeen ? { noteSeen: true } : {}) } : {}),
   }
 }
 
@@ -432,13 +496,19 @@ function carryMarks(old: Habit, next: Habit, value: number): number {
 export function removeHabit(id: string) {
   const s = current
   const pending = Object.fromEntries(Object.entries(s.pending ?? {}).filter(([key]) => !key.endsWith(`:${id}`)))
-  commit({ ...s, habits: s.habits.filter((h) => h.id !== id), logs: withoutHabit(s.logs, id), pending }, `gone:${id}`)
+  commit({ ...s, habits: s.habits.filter((h) => h.id !== id), logs: withoutHabit(s.logs, id), reflections: withoutHabit(s.reflections ?? {}, id), pending }, `gone:${id}`)
 }
 
 export function setValue(dateKey: string, habitId: string, value: number) {
   const s = current
   const day = { ...s.logs[dateKey], [habitId]: Math.max(0, value) }
   commit({ ...s, logs: { ...s.logs, [dateKey]: day } }, `log:${dateKey}:${habitId}`)
+}
+
+export function setReflection(dateKey: string, habitId: string, text: string) {
+  const s = current
+  const day = { ...s.reflections?.[dateKey], [habitId]: text.trim().slice(0, MAX_REFLECTION) }
+  commit({ ...s, reflections: { ...s.reflections, [dateKey]: day } }, `reflection:${dateKey}:${habitId}`)
 }
 
 // Marks days another app reports as done, days off included.
