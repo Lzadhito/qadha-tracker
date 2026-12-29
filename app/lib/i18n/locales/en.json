@@ -366,6 +366,7 @@
     "noteEarned": "One month of {{name}}!",
     "noteFromYou": "A note from you to yourself",
     "noteRead": "Keep going",
+    "notePage": "Note {{n}} of {{total}}",
     "withWhom": "With whom?",
     "alone": "Just me",
     "invite": "Invite",

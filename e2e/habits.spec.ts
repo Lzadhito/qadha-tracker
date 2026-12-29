@@ -531,3 +531,35 @@ test("skipping the question keeps the tick, and an answer waits while its table 
   await page.reload()
   await expect.poll(() => supabase.tables.habit_reflections).toMatchObject([{ habit_id: "h1", body: "Patience" }])
 })
+
+test("several notes are paged, by swiping or by the dots", async ({ app, page, supabase }) => {
+  for (const [id, name, note] of [["h1", "Read", "First words"], ["h2", "Walk", "Second words"]]) {
+    supabase.tables.habits.push(habit(id, name, { details: { note } }))
+    for (let i = 0; i < 30; i++) {
+      const day = new Date(Date.parse(TODAY) - i * 86_400_000).toISOString().slice(0, 10)
+      supabase.tables.habit_logs.push({ habit_id: id, user_id: UID, day, value: 1 })
+    }
+  }
+  await page.goto("/habits")
+  const [first, second] = [page.getByText("First words"), page.getByText("Second words")]
+  const dot = (n: number) => app.button("habits.notePage", { n, total: 2 })
+  await expect(first).toBeInViewport()
+  await expect(second).not.toBeInViewport()
+  await expect(dot(1)).toHaveAttribute("aria-current", "true")
+
+  await dot(2).click()
+  await expect(second).toBeInViewport()
+  await expect(first).not.toBeInViewport()
+  await expect(dot(2)).toHaveAttribute("aria-current", "true")
+
+  // A sideways swipe goes back
+  await second.hover()
+  await page.mouse.wheel(-400, 0)
+  await expect(first).toBeInViewport()
+  await expect(dot(1)).toHaveAttribute("aria-current", "true")
+
+  await page.getByRole("button", { name: app.t("habits.noteRead") }).first().click()
+  await expect(first).toHaveCount(0)
+  await expect(second).toBeInViewport()
+  await expect(dot(1)).toHaveCount(0)
+})

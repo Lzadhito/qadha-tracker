@@ -3,6 +3,7 @@ import { ChevronRight, Plus, Users } from "@lucide/solid"
 import { toast } from "solid-sonner"
 import { Sunrise } from "~/components/habits/art"
 import { Avatar, focusRing, peopleOf, tintAt, TINTS } from "~/components/habits/parts"
+import { NoteCards } from "~/components/habits/notes"
 import { HabitSheet, ReflectSheet, TogetherSheet } from "~/components/habits/sheets"
 import { CheckRow, ChoreRow, CountCard, HabitName, ItemTiles } from "~/components/habits/views"
 import { Button, buttonVariants } from "~/components/ui/button"
@@ -183,18 +184,9 @@ export default function Habits() {
       </Show>
 
       <div class="space-y-3.5 px-5 pt-4">
-        <For each={notes()}>
-          {(habit) => (
-            <section class="rounded-[18px] bg-[#FFEDB3] px-4 pt-3 pb-4">
-              <h2 class="font-bold break-words">{t("habits.noteEarned", { name: habit.name })}</h2>
-              <p class="text-sm">{t("habits.noteFromYou")}</p>
-              <p class="mt-2 mb-3 text-[17px] break-words whitespace-pre-line">{habit.note}</p>
-              <Button variant="secondary" class="bg-white [--edge:#E3BE57]" onClick={() => updateHabit(habit.id, { noteSeen: true })}>
-                {t("habits.noteRead")}
-              </Button>
-            </section>
-          )}
-        </For>
+        <Show when={notes().length > 0}>
+          <NoteCards habits={notes()} onRead={(habit) => updateHabit(habit.id, { noteSeen: true })} />
+        </Show>
 
         <For each={lists()}>
           {(habit) => <ItemTiles habit={habit} value={value(habit)} onChange={change(habit)} onOpen={() => open(habit)} />}
