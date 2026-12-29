@@ -13,6 +13,8 @@ test("the calendar shows a month and a year, and what was done on a day", async 
   for (const [habit_id, day, value] of [["h1", "2026-02-10", 1], ["h1", "2026-03-04", 1], ["h1", "2026-03-10", 1], ["h2", "2026-03-10", 2]] as const)
     supabase.tables.habit_logs.push({ habit_id, user_id: UID, day, value })
   await page.goto("/habits")
+  await expect(page.getByRole("tab", { name: app.t("habitCalendar.week") })).toHaveAttribute("aria-selected", "true")
+  await page.getByRole("tab", { name: app.t("habitCalendar.month") }).click()
 
   const day = (n: number) => page.getByRole("button", { name: new RegExp(`, ${n} (Maret|March) 2026:`) })
   await expect(day(4)).toHaveAttribute("data-level", "4") // Water did not exist yet
