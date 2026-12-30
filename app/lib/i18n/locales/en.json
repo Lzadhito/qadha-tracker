@@ -511,7 +511,7 @@
     "notSetUp": "Estimate what you owe first",
     "fastsLeft_one": "{{count}} fast left",
     "fastsLeft_other": "{{count}} fasts left",
-    "paidOff": "All paid off, alhamdulillah. You can remove this habit.",
+    "paidOff": "All paid off, alhamdulillah. It no longer counts toward your day.",
     "cardText": "Work through missed prayers and fasts. One a day is enough to tick it.",
     "hint": "Ticked when you log a qadha prayer or fast on its page. One is enough for the day. Only you can see it, so it cannot be shared.",
     "removeBody": "Only the habit goes. Your qadha counts and history stay, and you can open them from Settings."

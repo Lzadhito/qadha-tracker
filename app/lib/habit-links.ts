@@ -1,7 +1,7 @@
 import { addDays, addHabit, currentHabits, fillDays, joinLearning, linkOf, type Habit, type AppLink, type HabitLink } from "~/lib/habits"
 import { t } from "~/lib/i18n"
 import { hasQadha } from "~/lib/guards"
-import { pullQadhaDays, qadhaHabit } from "~/lib/qadha-habit"
+import { pullPaidOff, pullQadhaDays, qadhaHabit } from "~/lib/qadha-habit"
 import { getSupabase, readStoredSession } from "~/lib/supabase"
 import { wibDateKey } from "~/lib/wib"
 
@@ -152,6 +152,7 @@ async function pullQadha(uid: string, imported: Set<string> | undefined, sync: (
     }
   }
   await pullQadhaDays(uid)
+  if (await hasQadha()) await pullPaidOff(uid)
 }
 
 // The habits that hold this user's own days: theirs, or a shared one that each member does. A

@@ -152,6 +152,54 @@ export async function commitSyncedOp(op: Op, applied: boolean) {
   removeOp(op.id)
 }
 
+// ─── Server totals ───────────────────────────────────────────────────────────
+
+const PAGE = 1000 // Supabase returns at most this many rows per request
+
+// Every amount in a ledger: a long qadha history has more rows than one request holds.
+async function ledger<Row>(table: "prayer_ledger" | "fasting_ledger", columns: string, uid: string): Promise<Row[]> {
+  const supabase = await getSupabase()
+  const rows: Row[] = []
+  for (;;) {
+    const { data, error } = await supabase
+      .from(table)
+      .select(columns)
+      .eq("user_id", uid)
+      .order("id")
+      .range(rows.length, rows.length + PAGE - 1)
+    if (error) throw error
+    rows.push(...((data ?? []) as Row[]))
+    if ((data?.length ?? 0) < PAGE) return rows
+  }
+}
+
+async function fetchPrayers(uid: string): Promise<PrayerRemaining[]> {
+  const sums: Record<string, number> = {}
+  for (const row of await ledger<{ prayer: string; amount: number }>("prayer_ledger", "prayer, amount", uid)) {
+    sums[row.prayer] = (sums[row.prayer] ?? 0) + Number(row.amount ?? 0)
+  }
+  return PRAYERS.map((prayer) => {
+    const remaining = sums[prayer] ?? 0
+    return { prayer, remaining, displayRemaining: Math.max(0, remaining) }
+  })
+}
+
+async function fetchFasting(uid: string): Promise<FastingRemaining> {
+  const rows = await ledger<{ amount: number }>("fasting_ledger", "amount", uid)
+  const total = rows.reduce((sum, row) => sum + Number(row.amount ?? 0), 0)
+  return { remaining: total, displayRemaining: Math.max(0, total) }
+}
+
+// Whether nothing is left to make up, counting what has not been sent yet.
+export async function isPaidOff(uid: string): Promise<boolean> {
+  const [prayers, fasting] = await Promise.all([fetchPrayers(uid), fetchFasting(uid)])
+  const mine = getOps().filter((op) => op.uid === uid)
+  return (
+    withPrayerOps(prayers, mine).every((row) => row.displayRemaining === 0) &&
+    withFastingOps(fasting, mine).displayRemaining === 0
+  )
+}
+
 // ─── Hooks ───────────────────────────────────────────────────────────────────
 
 // Undefined until the first answer, cached or fetched.
@@ -161,24 +209,8 @@ export function usePrayerRemaining(): Accessor<PrayerRemaining[] | undefined> {
     initialData: () => cachedData<PrayerRemaining[]>("prayer-remaining"),
     initialDataUpdatedAt: 0,
     queryFn: async (): Promise<PrayerRemaining[]> => {
-      const { supabase, session } = await requireSession()
-
-      const { data, error } = await supabase
-        .from("prayer_ledger")
-        .select("prayer, amount")
-        .eq("user_id", session.user.id)
-      if (error) throw error
-
-      const sums: Record<string, number> = {}
-      for (const row of (data ?? []) as { prayer: string; amount: number }[]) {
-        const amt = Number(row.amount ?? 0)
-        sums[row.prayer] = (sums[row.prayer] ?? 0) + amt
-      }
-
-      const result = PRAYERS.map((prayer) => {
-        const remaining = sums[prayer] ?? 0
-        return { prayer, remaining, displayRemaining: Math.max(0, remaining) }
-      })
+      const { session } = await requireSession()
+      const result = await fetchPrayers(session.user.id)
       writeCache("prayer-remaining", result)
       return result
     },
@@ -257,19 +289,8 @@ export function useFastingRemaining(): Accessor<FastingRemaining | undefined> {
     initialData: () => cachedData<FastingRemaining>("fasting-remaining"),
     initialDataUpdatedAt: 0,
     queryFn: async () => {
-      const { supabase, session } = await requireSession()
-
-      const { data, error } = await supabase
-        .from("fasting_ledger")
-        .select("amount")
-        .eq("user_id", session.user.id)
-      if (error) throw error
-
-      const total = (data ?? []).reduce(
-        (s, r: { amount: number }) => s + Number(r.amount ?? 0),
-        0
-      )
-      const result = { remaining: total, displayRemaining: Math.max(0, total) }
+      const { session } = await requireSession()
+      const result = await fetchFasting(session.user.id)
       writeCache("fasting-remaining", result)
       return result
     },

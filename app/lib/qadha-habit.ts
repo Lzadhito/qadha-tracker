@@ -1,7 +1,7 @@
-import { addDays, currentHabits, linkOf, setValue, valueOn, type Habit } from "~/lib/habits"
+import { addDays, currentHabits, linkOf, setValue, updateHabit, valueOn, type Habit } from "~/lib/habits"
 import { mergePendingQadha, qadhaDay, type QadhaEntry } from "~/lib/month-qadha"
 import { getOps } from "~/lib/outbox"
-import { todayQadha, type Prayer } from "~/lib/queries/use-remaining"
+import { isPaidOff, todayQadha, type Prayer } from "~/lib/queries/use-remaining"
 import { getSupabase, readStoredSession } from "~/lib/supabase"
 import { wibDateKey, wibDayRange } from "~/lib/wib"
 
@@ -77,4 +77,14 @@ export async function pullQadhaDays(uid: string) {
   for (let day = from; day <= today; day = addDays(day, 1)) {
     if (done.has(day) || complete) mark(habit, day, done.has(day))
   }
+}
+
+// Once nothing is owed the habit stops being due, until something is owed again. Call only when qadha
+// is set up: an empty ledger owes nothing either.
+export async function pullPaidOff(uid: string) {
+  if (!qadhaHabit(uid)) return
+  const paid = await isPaidOff(uid)
+  const habit = qadhaHabit(uid)
+  if (readStoredSession()?.user.id !== uid || !habit || paid === !!habit.paidOff) return
+  updateHabit(habit.id, { paidOff: paid ? wibDateKey() : undefined })
 }

@@ -508,7 +508,7 @@
     "setUp": "Mulai",
     "notSetUp": "Hitung dulu jumlahnya",
     "fastsLeft": "Tinggal {{count}} hari puasa",
-    "paidOff": "Lunas semua, alhamdulillah. Habit ini boleh dihapus.",
+    "paidOff": "Lunas semua, alhamdulillah. Habit ini tidak lagi dihitung harian.",
     "cardText": "Cicil salat dan puasa yang tertinggal. Satu sehari sudah cukup untuk tercentang.",
     "hint": "Tercentang kalau kamu mencatat salat atau puasa qadha di halamannya. Satu sudah cukup untuk hari itu. Hanya kamu yang bisa melihatnya, jadi tidak bisa dibagikan.",
     "removeBody": "Yang terhapus hanya habit-nya. Hitungan dan riwayat qadha tetap ada, dan bisa dibuka dari Pengaturan."
