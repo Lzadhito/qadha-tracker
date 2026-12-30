@@ -1,4 +1,5 @@
 import { onSettled } from "solid-js"
+import { track } from "~/lib/analytics"
 import { useNavigate } from "@solidjs/router"
 import { AuthScreen } from "~/components/auth/AuthScreen"
 import { locale, t } from "~/lib/i18n"
@@ -29,6 +30,7 @@ export default function Callback() {
     let cleanup = () => {}
 
     const finish = async (userId: string | undefined) => {
+      if (userId) track("login")
       navigate(userId ? await resolvePostAuth(userId) : "/auth/sign-in")
     }
 
