@@ -44,7 +44,7 @@ async function checkQadha(uid: string): Promise<boolean> {
   return true
 }
 
-// Whether the Qadha tab has been set up.
+// Whether qadha has been set up.
 export function hasQadha(): boolean | Promise<boolean> {
   const stored = readStoredSession()
   if (stored && localStorage.getItem(onboardedFlag(stored.user.id))) return true

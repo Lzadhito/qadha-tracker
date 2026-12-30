@@ -2,6 +2,8 @@ import { readStoredSession } from "./supabase"
 import { cancelUnsentQadha, enqueue, type LedgerRow, type LedgerTable } from "./outbox"
 import { flushOutbox } from "./sync"
 import { type Prayer } from "./queries/use-remaining"
+import { qadhaDay } from "./month-qadha"
+import { tickQadhaDays, untickQadhaToday } from "./qadha-habit"
 import { wibDateKey } from "./wib"
 
 // Every log action is synchronous and local: it lands in the outbox (shown immediately) and the
@@ -25,6 +27,7 @@ function record(table: LedgerTable, rows: NewRow[]) {
     table,
     rows: rows.map((row) => ({ id: crypto.randomUUID(), user_id: uid, ...row })),
   })
+  tickQadhaDays(rows.filter((row) => row.entry_type === "qadha").map((row) => qadhaDay(row.logged_at)))
   flushOutbox()
 }
 
@@ -60,8 +63,9 @@ export function logAnchored(cells: readonly QadhaCell[], loggedDates?: string[])
 export function undoTodayPrayer(prayer: Prayer) {
   const uid = currentUid()
   const dateKey = wibDateKey()
-  if (cancelUnsentQadha(uid, prayer, dateKey)) return
+  if (cancelUnsentQadha(uid, prayer, dateKey)) return untickQadhaToday()
   enqueue({ id: crypto.randomUUID(), uid, kind: "undo", prayer, dateKey })
+  untickQadhaToday()
   flushOutbox()
 }
 

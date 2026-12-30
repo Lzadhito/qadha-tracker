@@ -40,7 +40,7 @@ interface HabitRow {
   created_at?: string
   user_id: string
   group_id: string | null
-  details: Pick<Habit, "unit" | "items" | "bits" | "link" | "reflect" | "chores" | "who" | "each" | "note" | "noteSeen" | "past">
+  details: Pick<Habit, "unit" | "items" | "bits" | "link" | "paidOff" | "reflect" | "chores" | "who" | "each" | "note" | "noteSeen" | "past">
 }
 
 interface GroupRow {
@@ -373,7 +373,7 @@ function habitRow(h: Habit, uid: string) {
     since: h.since ?? null,
     weekdays: h.weekdays ?? [],
     group_id: h.groupId ?? null,
-    details: { unit: h.unit, items: h.items, bits: h.bits, link: h.link, reflect: h.reflect, chores: h.chores, who: h.who, each: h.each, note: h.note, noteSeen: h.noteSeen, past: h.past },
+    details: { unit: h.unit, items: h.items, bits: h.bits, link: h.link, paidOff: h.paidOff, reflect: h.reflect, chores: h.chores, who: h.who, each: h.each, note: h.note, noteSeen: h.noteSeen, past: h.past },
   }
 }
 

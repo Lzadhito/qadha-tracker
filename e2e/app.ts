@@ -169,6 +169,8 @@ export const test = base.extend<Fixtures>({
       for (const prayer of PRAYERS)
         stub.seedPrayer({ prayer, entry_type: "baseline", amount: 10, logged_at: "2026-01-01T00:00:00Z" })
       stub.seedFasting({ entry_type: "baseline", amount: 5, logged_at: "2026-01-01T00:00:00Z" })
+      // Had the qadha habit and removed it; e2e/qadha-habit.spec.ts covers having it
+      stub.tables.habit_imports = [{ user_id: UID, link: "qadha" }]
     }
     await stub.attach(context)
     await use(stub)

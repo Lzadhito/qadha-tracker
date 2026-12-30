@@ -8,7 +8,9 @@ export const HABIT_KINDS = ["check", "count", "quit", "tasks"] as const
 export type HabitKind = (typeof HABIT_KINDS)[number]
 
 // What another app fills in: workouts in Side Quest, vocabulary and sirah in Nafahat.
-export type HabitLink = "workout" | "nafahat"
+export type AppLink = "workout" | "nafahat"
+// Everything that is not ticked by hand. Qadha is ticked by what is logged on the qadha page.
+export type HabitLink = AppLink | "qadha"
 // Nafahat had a habit for each at first. joinLearning() turns those into the one there is now.
 type OldLink = "arabic" | "sirah"
 const isOldLink = (link: Habit["link"]): link is OldLink => link === "arabic" || link === "sirah"
@@ -31,10 +33,12 @@ export interface Habit {
   // The bit of each item, once a list was edited; missing = the item's place in the list. An item
   // keeps its bit when others are removed, so a day's marks stay with the right items.
   bits?: number[]
-  // check without items: the app that marks the days, which cannot be done by hand (see habit-links.ts)
+  // check without items: the app that marks the days, which cannot be done by hand (see habit-links.ts and qadha-habit.ts)
   link?: HabitLink | OldLink
   // check and count: ask what was learned once the day is done
   reflect?: boolean
+  // qadha: the day nothing was left to make up; it is not due from then on
+  paidOff?: string
   // quit: dateKey the streak started (WIB)
   since?: string
   // Days it is due: 0 = Sunday .. 6 = Saturday (WIB). Missing or empty = every day, except for tasks.
@@ -258,6 +262,7 @@ export function habitOn(habit: Habit, dateKey: string): Habit {
 }
 
 export function isDue(habit: Habit, dateKey: string): boolean {
+  if (habit.paidOff && dateKey >= habit.paidOff) return false
   const days = habitOn(habit, dateKey).weekdays ?? []
   if (habit.kind !== "tasks" && days.length === 0) return true
   return days.includes(weekdayOf(dateKey))
@@ -429,6 +434,7 @@ function tidy(input: NewHabit, today: string, taken: number[] = []): NewHabit {
     ...(kind === "check" && items.length > 0 ? { items } : {}),
     ...(kind === "check" && bits.some((bit, i) => bit !== i) ? { bits } : {}),
     ...(kind === "check" && items.length === 0 && input.link ? { link: input.link } : {}),
+    ...(input.link === "qadha" && input.paidOff ? { paidOff: input.paidOff } : {}),
     ...((kind === "check" || kind === "count") && input.reflect ? { reflect: true } : {}),
     ...(kind === "quit" ? { since: input.since && input.since < today ? input.since : today } : {}),
     ...(kind === "tasks"

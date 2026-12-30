@@ -125,7 +125,7 @@ export function CheckRow(props: HabitDay & { onOpen?: () => void; note?: JSX.Ele
   const store = useHabitStore()
   const link = () => {
     const key = linkOf(props.habit)
-    return key && LINKS[key]
+    return key && key !== "qadha" ? LINKS[key] : undefined
   }
   // Until its first day is in, Side Quest opens at its sign-in: see `start`.
   const isNew = () => !Object.values(store().logs).some((day) => day[props.habit.id])
@@ -157,7 +157,7 @@ export function CheckRow(props: HabitDay & { onOpen?: () => void; note?: JSX.Ele
       <TickButton
         checked={isDone(props.habit, props.value)}
         label={props.habit.name}
-        disabled={!!link()}
+        disabled={!!linkOf(props.habit)}
         onChange={(checked) => props.onChange(checked ? fullValue(props.habit) : 0)}
       />
     </div>

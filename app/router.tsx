@@ -5,7 +5,7 @@ import { LoadingScreen, NotFound } from "~/components/screens"
 import { requireNew, requireStarted, requireUnonboarded } from "~/lib/guards"
 import { readStoredSession, getSupabase } from "~/lib/supabase"
 import { startOutboxSync } from "~/lib/sync"
-import { BottomNav } from "~/components/nav/BottomNav"
+import { rememberScreen } from "~/lib/last-screen"
 import { QadhaGate } from "~/components/qadha/QadhaGate"
 // Home is what people open, so it ships in the first file; other screens load when visited.
 import Habits from "~/routes/_app/habits/index"
@@ -36,6 +36,8 @@ function AppLayout(props: RouteSectionProps) {
   // Forms with their own button at the bottom
   const fullScreen = () => /^\/habits\/(new|[^/]+\/(edit|schedule))$/.test(location.pathname)
 
+  createEffect(() => location.pathname, rememberScreen)
+
   // The guard lets a stored-but-expired session through without waiting for the refresh; if the
   // refresh really ends the session, bounce to sign-in. Supabase being unreachable also reports
   // INITIAL_SESSION as null but keeps the stored session, so storage is the source of truth.
@@ -64,10 +66,7 @@ function AppLayout(props: RouteSectionProps) {
 
   return (
     <Guarded check={requireStarted}>
-      <main class={fullScreen() ? undefined : "pb-24"}>{props.children}</main>
-      <Show when={!fullScreen()}>
-        <BottomNav />
-      </Show>
+      <main class={fullScreen() ? undefined : "pb-[calc(1.5rem+env(safe-area-inset-bottom))]"}>{props.children}</main>
     </Guarded>
   )
 }
@@ -110,6 +109,7 @@ export const Router = createRouter({
         </Guarded>
       ),
       children: [
+        { path: "/why", component: lazy(() => import("~/routes/_onboarding/why")) },
         { path: "/basics", component: lazy(() => import("~/routes/_onboarding/basics")) },
         { path: "/baligh", component: lazy(() => import("~/routes/_onboarding/baligh")) },
         { path: "/prayers", component: lazy(() => import("~/routes/_onboarding/prayers")) },
@@ -130,6 +130,7 @@ export const Router = createRouter({
             </QadhaGate>
           ),
         },
+        { path: "/log/why", component: lazy(() => import("~/routes/_app/why-qadha")) },
         { path: "/habits", component: Habits },
         { path: "/habits/new", component: lazy(() => import("~/routes/_app/habits/new")) },
         { path: "/habits/:habitId/edit", component: lazy(() => import("~/routes/_app/habits/edit")) },

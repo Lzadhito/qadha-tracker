@@ -23,8 +23,11 @@ import {
 import { InviteSheet, TogetherSheet } from "~/components/habits/sheets"
 import { CheckRow, CountCard, ItemTiles } from "~/components/habits/views"
 import { Button } from "~/components/ui/button"
+import { Arch } from "~/components/qadha/Arch"
+import { QadhaRow } from "~/components/qadha/QadhaRow"
 import { AppCards } from "~/components/habits/AppCards"
 import { LINKS } from "~/lib/habit-links"
+import { qadhaHabit } from "~/lib/qadha-habit"
 import { startHabitSync } from "~/lib/habit-sync"
 import {
   addHabit,
@@ -39,6 +42,7 @@ import {
   startingChores,
   updateHabit,
   useHabitStore,
+  type AppLink,
   type Habit,
   type HabitKind,
   type HabitLink,
@@ -69,6 +73,7 @@ const [BLUE, YELLOW, PINK, PEACH, LAVENDER] = TINTS.map((tint) => tint.fill)
 const PRESETS: Preset[] = [
   { key: "workout", color: LAVENDER, kind: "check", days: LINKS.workout.weekdays, link: "workout" },
   { key: "nafahat", color: YELLOW, kind: "check", link: "nafahat", reflect: true },
+  { key: "qadha", color: PINK, kind: "check", link: "qadha" },
   { key: "prayer", color: PINK, kind: "check", items: 0 },
   { key: "book", color: YELLOW, kind: "check", reflect: true },
   { key: "duha", color: LAVENDER, kind: "check" },
@@ -87,6 +92,7 @@ const habitOf = (preset: Preset) => ({
   kind: preset.kind,
   items: preset.items === undefined ? undefined : itemSets()[preset.items],
   weekdays: preset.days ?? EVERY_DAY,
+  link: preset.link,
 })
 
 // A suggestion as a ready habit, for the welcome screen. Not for chores, which need writing first.
@@ -185,6 +191,8 @@ export function HabitForm(props: { habit?: Habit }) {
   }
 
   const isEach = () => !!groupId() && kind() !== "quit" && (each() ?? kind() !== "tasks")
+  // Its amounts are nobody else's business, so it is never shared.
+  const isQadha = () => kind() === "check" && link() === "qadha"
   const writtenItems = () => items().filter((item) => item.text.trim())
   const draft = (): Habit => ({
     id: "draft",
@@ -210,7 +218,8 @@ export function HabitForm(props: { habit?: Habit }) {
   const save = () => {
     if (start) updateHabit(start.id, { ...draft(), bits: writtenItems().map((item) => item.bit ?? -1) })
     else addHabit(draft())
-    navigate("/habits")
+    // Straight on to logging, or to setting qadha up first
+    navigate(!start && isQadha() ? "/log" : "/habits")
   }
 
   const applyPreset = (preset: Preset) => {
@@ -280,6 +289,29 @@ export function HabitForm(props: { habit?: Habit }) {
             )}
           </For>
         </div>
+        <Show when={!qadhaHabit()}>
+          <button
+            type="button"
+            onClick={() => {
+              chooseKind("check")
+              applyPreset(PRESETS.find((preset) => preset.link === "qadha")!)
+            }}
+            class={cn(
+              "mt-3 flex w-full cursor-pointer items-center gap-3 rounded-[18px] p-3 text-left transition-[scale] active:scale-[0.98]",
+              focusRing
+            )}
+            style={{ background: PINK }}
+          >
+            <span class="grid size-12 shrink-0 place-items-center rounded-xl bg-white">
+              <Arch class="size-6" />
+            </span>
+            <span class="min-w-0 flex-1">
+              <b class="block text-[17px]">{t("habits.presets.qadha")}</b>
+              <span class="block text-sm leading-snug">{t("qadhaHabit.cardText")}</span>
+            </span>
+            <Plus class="size-5 shrink-0" stroke-width={2.8} aria-hidden="true" />
+          </button>
+        </Show>
         <AppCards
           title={t("habits.apps.title")}
           class="mt-6"
@@ -314,7 +346,9 @@ export function HabitForm(props: { habit?: Habit }) {
         </Match>
         <Match when={kind() === "check"}>
           <div class="rounded-[20px] bg-[#F8D8E1] px-4 py-2">
-            <CheckRow habit={draft()} value={tried()} onChange={setTried} />
+            <Show when={isQadha()} fallback={<CheckRow habit={draft()} value={tried()} onChange={setTried} />}>
+              <QadhaRow habit={draft()} value={0} />
+            </Show>
           </div>
         </Match>
       </Switch>
@@ -403,7 +437,7 @@ export function HabitForm(props: { habit?: Habit }) {
     </>
   )
 
-  const LinkFields = (props: { link: HabitLink }) => (
+  const LinkFields = (props: { link: AppLink }) => (
     <>
       <Label class="mt-6 mb-1">{t("habits.linked", { app: LINKS[props.link].app })}</Label>
       <p class="mb-2.5 text-[15px] text-muted-foreground">
@@ -433,7 +467,7 @@ export function HabitForm(props: { habit?: Habit }) {
         <NameInput />
         <Show when={!start}>
           <div class="flex flex-wrap gap-1.5 pt-3">
-            <For each={PRESETS.filter((preset) => preset.kind === kind())}>
+            <For each={PRESETS.filter((preset) => preset.kind === kind() && !(preset.link === "qadha" && qadhaHabit()))}>
               {(preset) => (
                 <Chip color={preset.color} onClick={() => applyPreset(preset)}>
                   {t(`habits.presets.${preset.key}`)}
@@ -459,7 +493,14 @@ export function HabitForm(props: { habit?: Habit }) {
           </Show>
           <Show when={kind() === "check"}>
             <Show when={link()} fallback={<ItemFields />}>
-              {(link) => <LinkFields link={link()} />}
+              {(link) => (
+                <Show
+                  when={link() !== "qadha"}
+                  fallback={<p class="mt-4 text-[15px] text-muted-foreground">{t("qadhaHabit.hint")}</p>}
+                >
+                  <LinkFields link={link() as AppLink} />
+                </Show>
+              )}
             </Show>
           </Show>
           <Show
@@ -486,13 +527,15 @@ export function HabitForm(props: { habit?: Habit }) {
               label={weekdayName}
               onToggle={(day) => setDays((all) => (all.includes(day) ? all.filter((d) => d !== day) : [...all, day]))}
             />
-            <div class="mt-6 flex items-center justify-between gap-3">
-              <div>
-                <Label>{t("habits.reflectAsk")}</Label>
-                <p class="mt-0.5 text-sm text-muted-foreground">{t("habits.reflectAskHint")}</p>
+            <Show when={!isQadha()}>
+              <div class="mt-6 flex items-center justify-between gap-3">
+                <div>
+                  <Label>{t("habits.reflectAsk")}</Label>
+                  <p class="mt-0.5 text-sm text-muted-foreground">{t("habits.reflectAskHint")}</p>
+                </div>
+                <TickButton checked={reflect()} label={t("habits.reflectAsk")} onChange={setReflect} />
               </div>
-              <TickButton checked={reflect()} label={t("habits.reflectAsk")} onChange={setReflect} />
-            </div>
+            </Show>
           </Show>
         </Show>
         <Label for={noteId} class="mt-6 mb-1">
@@ -511,18 +554,20 @@ export function HabitForm(props: { habit?: Habit }) {
           value={note()}
           onInput={(e) => setNote(e.currentTarget.value)}
         />
-        <button
-          type="button"
-          disabled={!ready()}
-          onClick={() => goTo("3")}
-          class={cn("mt-4 -mx-1 flex min-h-12 w-[calc(100%+0.5rem)] cursor-pointer items-center justify-between rounded-lg px-1 disabled:opacity-50", focusRing)}
-        >
-          <span class="text-[15px] font-bold">{t("habits.withWhom")}</span>
-          <span class="flex items-center gap-1 font-semibold text-secondary-foreground">
-            {group()?.name ?? t("habits.alone")}
-            <ChevronRight class="size-5" />
-          </span>
-        </button>
+        <Show when={!isQadha()}>
+          <button
+            type="button"
+            disabled={!ready()}
+            onClick={() => goTo("3")}
+            class={cn("mt-4 -mx-1 flex min-h-12 w-[calc(100%+0.5rem)] cursor-pointer items-center justify-between rounded-lg px-1 disabled:opacity-50", focusRing)}
+          >
+            <span class="text-[15px] font-bold">{t("habits.withWhom")}</span>
+            <span class="flex items-center gap-1 font-semibold text-secondary-foreground">
+              {group()?.name ?? t("habits.alone")}
+              <ChevronRight class="size-5" />
+            </span>
+          </button>
+        </Show>
       </div>
     </Screen>
   )

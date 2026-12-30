@@ -7,6 +7,7 @@ import { Avatar, focusRing, peopleOf, tintAt, TINTS } from "~/components/habits/
 import { NoteCards } from "~/components/habits/notes"
 import { HabitSheet, ReflectSheet, TogetherSheet } from "~/components/habits/sheets"
 import { CheckRow, ChoreRow, CountCard, HabitName, ItemTiles } from "~/components/habits/views"
+import { QadhaRow } from "~/components/qadha/QadhaRow"
 import { Button, buttonVariants } from "~/components/ui/button"
 import { startHabitSync } from "~/lib/habit-sync"
 import {
@@ -16,6 +17,7 @@ import {
   earnedNote,
   isDone,
   isDue,
+  linkOf,
   restartQuit,
   setValue,
   updateHabit,
@@ -135,12 +137,12 @@ export default function Habits() {
   const open = (habit: Habit) => setOpenId(habit.id)
 
   const quits = () => store().habits.filter((h) => h.kind === "quit")
-  const due = () => store().habits.filter((h) => h.kind !== "quit" && h.kind !== "tasks" && countsOn(store(), h, today()))
+  const due = () => store().habits.filter((h) => h.kind !== "quit" && h.kind !== "tasks" && (countsOn(store(), h, today()) || h.paidOff))
   const lists = () => due().filter((h) => h.items?.length)
   const checks = () => due().filter((h) => h.kind === "check" && !h.items?.length)
   const counts = () => due().filter((h) => h.kind === "count")
   const tasks = () => store().habits.filter((h) => h.kind === "tasks")
-  const resting = () => store().habits.filter((h) => h.kind !== "quit" && h.kind !== "tasks" && !countsOn(store(), h, today()))
+  const resting = () => store().habits.filter((h) => h.kind !== "quit" && h.kind !== "tasks" && !countsOn(store(), h, today()) && !h.paidOff)
   // Notes earned but not read yet
   const notes = () => store().habits.filter((h) => isMine(h) && !h.noteSeen && earnedNote(store(), h, today()))
   // An odd card out takes the full width.
@@ -191,7 +193,12 @@ export default function Habits() {
             <For each={checks()}>
               {(habit) => (
                 <div class={ROW_CARD}>
-                  <CheckRow habit={habit} value={value(habit)} onChange={change(habit)} onOpen={() => open(habit)} />
+                  <Show
+                    when={linkOf(habit) === "qadha"}
+                    fallback={<CheckRow habit={habit} value={value(habit)} onChange={change(habit)} onOpen={() => open(habit)} />}
+                  >
+                    <QadhaRow habit={habit} value={value(habit)} onOpen={() => open(habit)} />
+                  </Show>
                 </div>
               )}
             </For>

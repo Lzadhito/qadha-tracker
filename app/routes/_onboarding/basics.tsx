@@ -19,7 +19,7 @@ export default function Basics() {
     <Step
       title={t("onboarding.basics.title")}
       subtitle={t("onboarding.basics.subtitle")}
-      back="/log"
+      back="/onboarding/why"
       onNext={next}
     >
       <Field label={t("onboarding.basics.birthYear")}>

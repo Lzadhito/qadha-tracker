@@ -5,7 +5,8 @@ import { fastingBaselineForPhase, prayerBaselineForPhase } from "~/lib/calculati
 import { locale, t } from "~/lib/i18n"
 import { saveLocalProfile } from "~/lib/local-profile"
 import { clearAnswers, getAnswers, type OnboardingAnswers } from "~/lib/onboarding"
-import { PRAYERS } from "~/lib/queries/use-remaining"
+import { queryClient } from "~/lib/query-client"
+import { clearCachedRemaining, PRAYERS } from "~/lib/queries/use-remaining"
 import { getSupabase } from "~/lib/supabase"
 
 const profileOf = (answers: OnboardingAnswers) => ({
@@ -79,6 +80,9 @@ async function submit(answers: OnboardingAnswers): Promise<boolean> {
     if (error) throw error
   }
   clearAnswers()
+  // The habits page may have read the empty ledger already.
+  clearCachedRemaining()
+  queryClient.removeQueries()
   return true
 }
 
