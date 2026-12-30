@@ -52,6 +52,9 @@ export function initAnalytics() {
         autocapture: false,
         disable_session_recording: true,
         disable_surveys: true,
+        disable_external_dependency_loading: true,
+        respect_dnt: true,
+        ip: false,
         advanced_disable_flags: true,
         // Anonymous events only: no person profiles, and nothing but localStorage is written.
         person_profiles: "identified_only",
