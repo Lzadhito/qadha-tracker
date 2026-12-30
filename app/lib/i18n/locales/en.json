@@ -68,6 +68,34 @@
     "private": "Your answers stay on this device. Only the totals are saved to your account.",
     "start": "Set up qadha"
   },
+  "whyQadha": {
+    "title": "Why make up qadha?",
+    "subtitle": "What you missed is still owed, and it can be paid.",
+    "hadith": "“Whoever forgets a prayer, let them pray it when they remember it. There is no expiation for it except that.”",
+    "agree": "All four madhhabs hold it obligatory",
+    "hanafi": {
+      "name": "Hanafi",
+      "text": "Any prayer that was due and missed must be made up, whether it was left on purpose, forgotten or slept through, and whether there are many or few."
+    },
+    "maliki": {
+      "name": "Maliki",
+      "text": "Whoever left it on purpose and whoever forgot are the same in having to make up prayers and fasts, though not in the sin."
+    },
+    "shafii": {
+      "name": "Shafi'i",
+      "text": "The scholars whose opinion counts agree that whoever leaves a prayer on purpose must make it up."
+    },
+    "hanbali": {
+      "name": "Hanbali",
+      "text": "We know of no disagreement among Muslims that someone who left prayer has to make it up."
+    },
+    "differ": "Some scholars disagreed. Ibn Hazm and Ibn Taymiyyah held that a prayer left on purpose can't be made up, and that one should repent and do many voluntary prayers instead.",
+    "womenTitle": "During menstruation",
+    "women": "Prayers missed then are not made up. Ramadan fasts are. Aisha said they were told to make up the fasts, not the prayers.",
+    "paceTitle": "Steadily, within what you can bear",
+    "pace": "With many missed prayers, keep making them up as long as it doesn't harm your health or your livelihood. If you don't know how many, continue until you are sure none are left.",
+    "ask": "These are summaries in our own words. For your own situation, ask a scholar you trust."
+  },
   "prayers": {
     "subuh": "Fajr",
     "zuhur": "Dhuhr",

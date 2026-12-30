@@ -109,6 +109,7 @@ export const Router = createRouter({
         </Guarded>
       ),
       children: [
+        { path: "/why", component: lazy(() => import("~/routes/_onboarding/why")) },
         { path: "/basics", component: lazy(() => import("~/routes/_onboarding/basics")) },
         { path: "/baligh", component: lazy(() => import("~/routes/_onboarding/baligh")) },
         { path: "/prayers", component: lazy(() => import("~/routes/_onboarding/prayers")) },
@@ -129,6 +130,7 @@ export const Router = createRouter({
             </QadhaGate>
           ),
         },
+        { path: "/log/why", component: lazy(() => import("~/routes/_app/why-qadha")) },
         { path: "/habits", component: Habits },
         { path: "/habits/new", component: lazy(() => import("~/routes/_app/habits/new")) },
         { path: "/habits/:habitId/edit", component: lazy(() => import("~/routes/_app/habits/edit")) },

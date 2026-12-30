@@ -68,6 +68,34 @@
     "private": "Jawabanmu tetap di perangkat ini. Hanya totalnya yang disimpan ke akunmu.",
     "start": "Atur qadha"
   },
+  "whyQadha": {
+    "title": "Kenapa perlu diqadha?",
+    "subtitle": "Yang terlewat masih jadi utang, dan masih bisa dilunasi.",
+    "hadith": "“Siapa yang lupa mengerjakan shalat, hendaklah ia mengerjakannya ketika ingat. Tidak ada kafarat untuknya selain itu.”",
+    "agree": "Keempat mazhab mewajibkannya",
+    "hanafi": {
+      "name": "Hanafi",
+      "text": "Setiap shalat yang sudah wajib lalu terlewat harus diqadha, baik ditinggalkan dengan sengaja, lupa, maupun tertidur, dan baik jumlahnya banyak maupun sedikit."
+    },
+    "maliki": {
+      "name": "Maliki",
+      "text": "Yang sengaja dan yang lupa sama-sama wajib mengqadha shalat dan puasa, meski dosanya berbeda."
+    },
+    "shafii": {
+      "name": "Syafi'i",
+      "text": "Para ulama yang pendapatnya diperhitungkan sepakat bahwa orang yang sengaja meninggalkan shalat wajib mengqadhanya."
+    },
+    "hanbali": {
+      "name": "Hanbali",
+      "text": "Kami tidak mengetahui adanya perbedaan pendapat di antara kaum muslimin bahwa orang yang meninggalkan shalat wajib mengqadhanya."
+    },
+    "differ": "Sebagian ulama berbeda pendapat. Ibnu Hazm dan Ibnu Taimiyah berpendapat bahwa shalat yang sengaja ditinggalkan tidak bisa diqadha, dan gantinya adalah bertobat serta memperbanyak shalat sunnah.",
+    "womenTitle": "Saat haid",
+    "women": "Shalat yang terlewat saat haid tidak diqadha, sedangkan puasa Ramadan diqadha. Aisyah berkata bahwa mereka diperintahkan mengqadha puasa, bukan shalat.",
+    "paceTitle": "Rutin, semampu kamu",
+    "pace": "Kalau jumlahnya banyak, teruslah mengqadha selama tidak membahayakan kesehatan atau mata pencaharianmu. Kalau tidak tahu jumlahnya, lanjutkan sampai yakin tidak ada yang tersisa.",
+    "ask": "Ini ringkasan dengan bahasa kami sendiri. Untuk keadaanmu, tanyakan kepada ulama yang kamu percaya."
+  },
   "prayers": {
     "subuh": "Subuh",
     "zuhur": "Zuhur",

@@ -2,7 +2,7 @@ import { For } from "solid-js"
 import type { JSX } from "@solidjs/web"
 import { useLocation } from "@solidjs/router"
 
-const STEPS = ["basics", "baligh", "prayers", "fasting", "menstruation", "review"]
+const STEPS = ["why", "basics", "baligh", "prayers", "fasting", "menstruation", "review"]
 
 export default function OnboardingLayout(props: { children?: JSX.Element }) {
   const location = useLocation()

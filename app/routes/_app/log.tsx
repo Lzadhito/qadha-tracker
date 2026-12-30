@@ -119,6 +119,9 @@ export default function Log() {
         <a href="/history" class={cn(buttonVariants({ variant: "outline" }), "mt-5 flex w-full")}>
           {t("calendar.viewHistory")}
         </a>
+        <a href="/log/why" class={cn(buttonVariants({ variant: "ghost" }), "mt-3.5 flex w-full")}>
+          {t("whyQadha.title")}
+        </a>
       </section>
 
       <Loading>

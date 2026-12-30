@@ -25,7 +25,7 @@ function QadhaIntro() {
       <div class="space-y-4 px-5 py-6 leading-relaxed">
         <p>{t("qadhaIntro.body")}</p>
         <p class="text-sm text-muted-foreground">{t("qadhaIntro.private")}</p>
-        <a href="/onboarding/basics" class={cn(buttonVariants(), "flex w-full")}>
+        <a href="/onboarding/why" class={cn(buttonVariants(), "flex w-full")}>
           {t("qadhaIntro.start")}
         </a>
       </div>

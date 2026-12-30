@@ -17,6 +17,10 @@ test("a man estimates by life phases", async ({ app, page, supabase }) => {
   await page.getByRole("link", { name: app.t("qadhaHabit.setUp") }).click()
   await expect(app.heading("qadhaIntro.title")).toBeVisible()
   await page.getByRole("link", { name: app.t("qadhaIntro.start") }).click()
+  // Why it is owed comes before the questions
+  await expect(app.heading("whyQadha.title")).toBeVisible()
+  for (const madhhab of ["hanafi", "maliki", "shafii", "hanbali"]) await expect(app.heading(`whyQadha.${madhhab}.name`)).toBeVisible()
+  await app.button("common.next").click()
   await expect(app.heading("onboarding.basics.title")).toBeVisible()
   await page.getByLabel(app.t("onboarding.basics.birthYear")).fill("2000")
   await app.button("common.next").click()

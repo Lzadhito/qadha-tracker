@@ -62,3 +62,11 @@ test("days logged on another device count, but not from before the habit", async
   await expect(card(app, page, "logMore")).toBeVisible()
   await expect.poll(() => supabase.tables.habit_logs.map((l) => l.day).sort()).toEqual(["2026-03-11", TODAY])
 })
+
+test("the reasons for qadha can be read again from its page", async ({ app, page }) => {
+  await app.openHome()
+  await page.getByRole("link", { name: app.t("whyQadha.title") }).click()
+  await expect(app.heading("whyQadha.agree")).toBeVisible()
+  await app.goBack()
+  await expect(app.homeTitle()).toBeVisible()
+})
