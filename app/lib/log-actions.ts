@@ -1,4 +1,5 @@
 import { readStoredSession } from "./supabase"
+import { track } from "~/lib/analytics"
 import { cancelUnsentQadha, enqueue, type LedgerRow, type LedgerTable } from "./outbox"
 import { flushOutbox } from "./sync"
 import { type Prayer } from "./queries/use-remaining"
@@ -19,6 +20,7 @@ function currentUid(): string {
 
 function record(table: LedgerTable, rows: NewRow[]) {
   if (rows.length === 0) return
+  track("log_entry", { kind: table === "prayer_ledger" ? "prayer" : "fasting" })
   const uid = currentUid()
   enqueue({
     id: crypto.randomUUID(),

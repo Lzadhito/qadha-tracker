@@ -1,6 +1,7 @@
 import { createSignal, Errored, lazy, Loading, onSettled, Show } from "solid-js"
 import { render } from "@solidjs/web"
 import { ErrorScreen, LoadingScreen } from "~/components/screens"
+import { initAnalytics } from "~/lib/analytics"
 import { registerWorker } from "~/lib/app-update"
 import { registerInstallPrompt } from "~/lib/install-prompt"
 import { Router } from "~/router"
@@ -36,5 +37,6 @@ render(
   ),
   document.getElementById("app")!
 )
+initAnalytics()
 registerWorker()
 registerInstallPrompt()

@@ -1,4 +1,5 @@
 import { createSignal, For, Show } from "solid-js"
+import { track } from "~/lib/analytics"
 import { useNavigate } from "@solidjs/router"
 import { Step, Total } from "~/components/onboarding/Step"
 import { fastingBaselineForPhase, prayerBaselineForPhase } from "~/lib/calculations"
@@ -96,7 +97,9 @@ export default function Review() {
     setBusy(true)
     setError(null)
     try {
-      navigate((await submit(answers)) ? "/log" : "/auth/sign-in")
+      const saved = await submit(answers)
+      if (saved) track("onboarding_complete")
+      navigate(saved ? "/log" : "/auth/sign-in")
     } catch (err) {
       setError((err as { message?: string } | null)?.message || t("onboarding.review.genericError"))
     } finally {
