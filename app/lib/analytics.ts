@@ -1,14 +1,15 @@
-// Google Analytics 4, kept deliberately light: it answers "do other people use this, and do they come
-// back?". No user id, no habit data, no names; events carry only a name and, for page views, the path.
+// Umami analytics (cookieless, ~2 KB script), kept deliberately light: it answers "do other people use
+// this, and do they come back?". No user id, no habit data, no names; events carry only a name.
 //
-// Off unless VITE_GA_MEASUREMENT_ID is set (so dev, previews and forks send nothing). The owner can
+// Off unless VITE_UMAMI_WEBSITE_ID is set (so dev, previews and forks send nothing). The owner can
 // opt a device out by opening the app once with ?analytics=off (and back in with ?analytics=on).
-const ID = import.meta.env.VITE_GA_MEASUREMENT_ID as string | undefined
+const WEBSITE_ID = import.meta.env.VITE_UMAMI_WEBSITE_ID as string | undefined
+const SCRIPT_URL = (import.meta.env.VITE_UMAMI_SCRIPT_URL as string | undefined) || "https://cloud.umami.is/script.js"
 export const OPT_OUT_KEY = "qadha_analytics_off"
 
 declare global {
   interface Window {
-    dataLayer?: unknown[]
+    umami?: { track(name: string, data?: Record<string, string | number>): void }
   }
 }
 
@@ -33,41 +34,42 @@ export function applyOptOutParam(search: string): boolean {
 }
 
 let active = false
+// Events fired before the script has loaded wait here, then flush on load.
+let queue: Array<[string, Record<string, string | number> | undefined]> = []
 
-function gtag(..._args: unknown[]) {
-  // gtag.js only understands the real `arguments` object, not an array
-  // eslint-disable-next-line prefer-rest-params
-  ;(window.dataLayer ??= []).push(arguments)
-}
-
-// Called once at startup. Loads gtag.js after first paint so it never competes with the app itself.
+// Called once at startup. The script loads only after the page's own load event plus an idle moment,
+// so it never competes with the app. It tracks page views by itself, including route changes.
 export function initAnalytics() {
-  if (!ID || import.meta.env.DEV || applyOptOutParam(window.location.search)) return
+  if (!WEBSITE_ID || import.meta.env.DEV || applyOptOutParam(window.location.search)) return
   active = true
   const load = () => {
-    gtag("js", new Date())
-    // Page views are sent by hand on each route change, because this is a single-page app.
-    gtag("config", ID, { send_page_view: false, allow_google_signals: false })
     const script = document.createElement("script")
-    script.async = true
-    script.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(ID)}`
+    script.defer = true
+    script.src = SCRIPT_URL
+    script.dataset.websiteId = WEBSITE_ID
+    // Paths only: the query string can carry auth codes.
+    script.dataset.excludeSearch = "true"
+    script.dataset.excludeHash = "true"
+    script.onload = () => {
+      const pending = queue
+      queue = []
+      pending.forEach(([name, data]) => window.umami?.track(name, data))
+    }
     document.head.appendChild(script)
-    // standalone = opened from the home screen, i.e. an installed, returning user
-    const standalone =
-      window.matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true
-    track("app_open", { display_mode: standalone ? "standalone" : "browser" })
   }
-  if ("requestIdleCallback" in window) requestIdleCallback(load, { timeout: 3000 })
-  else setTimeout(load, 1500)
+  const afterLoad = () => ("requestIdleCallback" in window ? requestIdleCallback(load, { timeout: 4000 }) : setTimeout(load, 2000))
+  if (document.readyState === "complete") afterLoad()
+  else window.addEventListener("load", afterLoad, { once: true })
+
+  // standalone = opened from the home screen, i.e. an installed, returning user
+  const standalone = window.matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true
+  track("app_open", { display_mode: standalone ? "standalone" : "browser" })
   window.addEventListener("appinstalled", () => track("pwa_install"))
 }
 
-export function trackPage(path: string) {
-  track("page_view", { page_path: path, page_location: window.location.origin + path })
-}
-
 // Events are named, never carry user data.
-export function track(name: string, params?: Record<string, string | number>) {
+export function track(name: string, data?: Record<string, string | number>) {
   if (!active) return
-  gtag("event", name, params)
+  if (window.umami) window.umami.track(name, data)
+  else queue.push([name, data])
 }
