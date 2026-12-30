@@ -496,10 +496,10 @@
     "saveName": "Simpan nama"
   },
   "install": {
-    "title": "Pasang Istiqamah",
+    "title": "Install Istiqamah",
     "android": "Tambahkan ke layar utama agar terbuka seperti aplikasi.",
     "ios": "Ketuk Bagikan, lalu \"Tambah ke Layar Utama\".",
-    "install": "Pasang",
+    "install": "Install",
     "notNow": "Nanti"
   },
   "qadhaHabit": {
