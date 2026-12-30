@@ -59,8 +59,7 @@
     "subtitle": "Pilih yang ingin kamu jaga. Bisa diubah kapan saja.",
     "start": "Mulai",
     "own": "Tulis sendiri",
-    "skip": "Lewati dulu",
-    "qadha": "Punya salat yang perlu diqadha? Tab Qadha siap kapan pun kamu mau."
+    "skip": "Lewati dulu"
   },
   "qadhaIntro": {
     "title": "Lunasi qadha-mu",
@@ -86,9 +85,7 @@
   },
   "nav": {
     "settings": "Pengaturan",
-    "label": "Navigasi utama",
-    "qadha": "Qadha",
-    "habits": "Habit"
+    "qadha": "Qadha"
   },
   "log": {
     "title": "Catatan Harian",
@@ -420,6 +417,7 @@
     "presets": {
       "workout": "Workout",
       "nafahat": "Belajar Islam di Nafahat",
+      "qadha": "Bayar qadha",
       "prayer": "Shalat berjamaah",
       "book": "Baca sebelum tidur",
       "duha": "Shalat Duha",
@@ -475,5 +473,16 @@
     "ios": "Ketuk Bagikan, lalu \"Tambah ke Layar Utama\".",
     "install": "Pasang",
     "notNow": "Nanti"
+  },
+  "qadhaHabit": {
+    "log": "Catat",
+    "logMore": "Tambah",
+    "setUp": "Mulai",
+    "notSetUp": "Hitung dulu jumlahnya",
+    "fastsLeft": "Tinggal {{count}} hari puasa",
+    "paidOff": "Lunas semua, alhamdulillah. Habit ini boleh dihapus.",
+    "cardText": "Cicil salat dan puasa yang tertinggal. Satu sehari sudah cukup untuk tercentang.",
+    "hint": "Tercentang kalau kamu mencatat salat atau puasa qadha di halamannya. Satu sudah cukup untuk hari itu. Hanya kamu yang bisa melihatnya, jadi tidak bisa dibagikan.",
+    "removeBody": "Yang terhapus hanya habit-nya. Hitungan dan riwayat qadha tetap ada, dan bisa dibuka dari Pengaturan."
   }
 }

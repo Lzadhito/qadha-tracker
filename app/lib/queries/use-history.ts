@@ -2,7 +2,8 @@ import type { Accessor } from "solid-js"
 import { toast } from "solid-sonner"
 import { t } from "~/lib/i18n"
 import { queryClient } from "~/lib/query-client"
-import { getSupabase } from "~/lib/supabase"
+import { pullQadhaDays } from "~/lib/qadha-habit"
+import { getSupabase, readStoredSession } from "~/lib/supabase"
 import { createInfiniteQuery, createQuery } from "./create-query"
 
 export type ObligationType = "all" | "prayer" | "fasting"
@@ -92,5 +93,7 @@ export async function deleteEntry({ id, obligation }: { id: string; obligation: 
   for (const key of ["history", "month-qadha", "prayer-remaining", "fasting-remaining", "prayer-today", "prayer-date"]) {
     queryClient.invalidateQueries({ queryKey: [key] })
   }
+  const uid = readStoredSession()?.user.id
+  if (uid) pullQadhaDays(uid).catch(() => {}) // the next pull corrects the habit
   return true
 }

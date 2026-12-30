@@ -10,10 +10,11 @@ test.beforeEach(({ supabase }) => {
 
 test("a man estimates by life phases", async ({ app, page, supabase }) => {
   await page.goto("/")
-  // A new user starts with habits; qadha is set up from its own tab.
+  // Qadha is one of the habits to pick, and is set up from its row.
   await expect(app.heading("welcome.title")).toBeVisible()
-  await app.button("welcome.skip").click()
-  await page.getByRole("link", { name: app.t("nav.qadha") }).click()
+  await app.button("habits.presets.qadha").click()
+  await app.button("welcome.start").click()
+  await page.getByRole("link", { name: app.t("qadhaHabit.setUp") }).click()
   await expect(app.heading("qadhaIntro.title")).toBeVisible()
   await page.getByRole("link", { name: app.t("qadhaIntro.start") }).click()
   await expect(app.heading("onboarding.basics.title")).toBeVisible()
@@ -109,10 +110,11 @@ test("a new user picks habits first and is not asked about qadha", async ({ app,
   await expect(app.button("log.adjustRemaining")).toHaveCount(0)
 })
 
-test("leaving the qadha setup goes back to its tab and saves nothing", async ({ app, page, supabase }) => {
+test("leaving the qadha setup goes back to its page and saves nothing", async ({ app, page, supabase }) => {
   await page.goto("/")
-  await app.button("welcome.skip").click()
-  await page.getByRole("link", { name: app.t("nav.qadha") }).click()
+  await app.button("habits.presets.qadha").click()
+  await app.button("welcome.start").click()
+  await page.getByRole("link", { name: app.t("qadhaHabit.setUp") }).click()
   await page.getByRole("link", { name: app.t("qadhaIntro.start") }).click()
   await page.getByRole("link", { name: app.t("common.back") }).click()
   await expect(app.heading("qadhaIntro.title")).toBeVisible()

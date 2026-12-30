@@ -2,7 +2,6 @@ import { createSignal, For, lazy, Loading, onSettled, Show } from "solid-js"
 import { useNavigate } from "@solidjs/router"
 import { ChevronRight } from "@lucide/solid"
 import { toast } from "solid-sonner"
-import { lastTab } from "~/components/nav/BottomNav"
 import { AppCards } from "~/components/habits/AppCards"
 import { Page } from "~/components/screens"
 import { Button } from "~/components/ui/button"
@@ -11,6 +10,7 @@ import { Skeleton } from "~/components/ui/surface"
 import { signOut } from "~/lib/auth"
 import { hasQadha } from "~/lib/guards"
 import i18n, { locale, t } from "~/lib/i18n"
+import { lastScreen } from "~/lib/last-screen"
 import { getLocalProfile, saveLocalProfile } from "~/lib/local-profile"
 import { useFastingRemaining, usePrayerRemaining } from "~/lib/queries/use-remaining"
 import { getSupabase, readStoredSession } from "~/lib/supabase"
@@ -132,7 +132,7 @@ export default function Settings() {
   }
 
   return (
-    <Page title={t("settings.title")} back={lastTab()}>
+    <Page title={t("settings.title")} back={lastScreen()}>
       <section class="space-y-4">
         <h2 class="text-lg font-bold">{t("settings.profile")}</h2>
         <Show when={profile()} fallback={<Skeleton class="h-64" />}>
@@ -142,6 +142,11 @@ export default function Settings() {
 
       <nav class="divide-y divide-border border-y border-border">
         <Show when={qadha()}>
+          {/* The way to the qadha page for whoever removed its habit */}
+          <a href="/log" class={row}>
+            {t("nav.qadha")}
+            <ChevronRight class="size-5 text-muted-foreground" />
+          </a>
           <button
             type="button"
             disabled={!prayers() || !fasting()}

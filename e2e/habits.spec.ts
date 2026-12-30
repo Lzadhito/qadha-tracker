@@ -21,7 +21,7 @@ async function startNew(app: App, page: Page, name: string, kind: string) {
 
 test("adds the prayer checklist from a suggestion and ticks its items", async ({ app, page, supabase }) => {
   await app.openHome()
-  await page.getByRole("link", { name: app.t("nav.habits") }).click()
+  await page.getByRole("link", { name: app.t("common.back") }).click()
   await expect(page.getByText(app.t("habits.empty"))).toBeVisible()
 
   await page.getByRole("link", { name: app.t("habits.add") }).click()
@@ -397,7 +397,7 @@ test("a Side Quest user's past workouts come along on the first visit, and a rem
   await page.goto("/habits")
   await expect(page.getByText(app.t("habits.broughtIn", { name }))).toBeVisible()
   await expect(box(page, name)).toBeChecked()
-  await expect.poll(() => supabase.tables.habit_imports).toMatchObject([{ user_id: UID, link: "workout" }])
+  await expect.poll(() => supabase.tables.habit_imports.map((row) => row.link)).toEqual(["qadha", "workout"])
   expect(supabase.tables.habits).toMatchObject([{ name, weekdays: [1, 3, 5], details: { link: "workout" } }])
   expect(supabase.tables.habit_logs.map((log) => log.day).sort()).toEqual(days)
   expect(asked).toEqual([""])
@@ -429,7 +429,7 @@ test("a Nafahat user's words and sirah come along as one habit", async ({ app, p
   await page.goto("/habits")
   await expect(page.getByText(app.t("habits.broughtIn", { name }))).toBeVisible()
   await expect(box(page, name)).toBeChecked()
-  await expect.poll(() => supabase.tables.habit_imports).toMatchObject([{ user_id: UID, link: "nafahat" }])
+  await expect.poll(() => supabase.tables.habit_imports.map((row) => row.link)).toEqual(["qadha", "nafahat"])
   expect(supabase.tables.habits).toMatchObject([{ name, details: { link: "nafahat" } }])
   expect(supabase.tables.habit_logs.map((log) => log.day).sort()).toEqual(["2025-03-02", "2025-04-01", "2026-03-11", TODAY])
   expect(asked).toEqual([""])

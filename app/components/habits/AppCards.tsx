@@ -2,26 +2,26 @@ import { For, Match, Show, Switch } from "solid-js"
 import { ExternalLink, Plus } from "@lucide/solid"
 import { focusRing, TINTS } from "~/components/habits/parts"
 import { holdsMine, LINKS } from "~/lib/habit-links"
-import { linkOf, useHabitStore, type HabitLink } from "~/lib/habits"
+import { linkOf, useHabitStore, type AppLink } from "~/lib/habits"
 import { t } from "~/lib/i18n"
 import { readStoredSession } from "~/lib/supabase"
 import { cn } from "~/lib/utils"
 
-const FILLS: Record<HabitLink, string> = { workout: TINTS[4].fill, nafahat: TINTS[1].fill }
+const FILLS: Record<AppLink, string> = { workout: TINTS[4].fill, nafahat: TINTS[1].fill }
 
 const card = cn("flex w-full items-center gap-3 rounded-[18px] p-3 text-left transition-[scale] active:scale-[0.98]", focusRing)
 
 // Side Quest and Nafahat, each until the user has its habit. With `onPick` a card is a habit to
 // add and is named after it; without, it is the app itself and opens it.
-export function AppCards(props: { title: string; class?: string; onPick?: (link: HabitLink) => void }) {
+export function AppCards(props: { title: string; class?: string; onPick?: (link: AppLink) => void }) {
   const store = useHabitStore()
   const uid = readStoredSession()?.user.id ?? ""
   const left = () =>
-    (Object.keys(LINKS) as HabitLink[]).filter(
+    (Object.keys(LINKS) as AppLink[]).filter(
       (link) => !store().habits.some((habit) => linkOf(habit) === link && holdsMine(habit, uid))
     )
 
-  const Body = (body: { link: HabitLink; title: string; text: string }) => (
+  const Body = (body: { link: AppLink; title: string; text: string }) => (
     <>
       <img src={LINKS[body.link].icon} alt="" class="size-12 shrink-0 rounded-xl" />
       <span class="min-w-0 flex-1">

@@ -8,7 +8,9 @@ export const HABIT_KINDS = ["check", "count", "quit", "tasks"] as const
 export type HabitKind = (typeof HABIT_KINDS)[number]
 
 // What another app fills in: workouts in Side Quest, vocabulary and sirah in Nafahat.
-export type HabitLink = "workout" | "nafahat"
+export type AppLink = "workout" | "nafahat"
+// Everything that is not ticked by hand. Qadha is ticked by what is logged on the qadha page.
+export type HabitLink = AppLink | "qadha"
 // Nafahat had a habit for each at first. joinLearning() turns those into the one there is now.
 type OldLink = "arabic" | "sirah"
 const isOldLink = (link: Habit["link"]): link is OldLink => link === "arabic" || link === "sirah"
@@ -31,7 +33,7 @@ export interface Habit {
   // The bit of each item, once a list was edited; missing = the item's place in the list. An item
   // keeps its bit when others are removed, so a day's marks stay with the right items.
   bits?: number[]
-  // check without items: the app that marks the days, which cannot be done by hand (see habit-links.ts)
+  // check without items: the app that marks the days, which cannot be done by hand (see habit-links.ts and qadha-habit.ts)
   link?: HabitLink | OldLink
   // check and count: ask what was learned once the day is done
   reflect?: boolean

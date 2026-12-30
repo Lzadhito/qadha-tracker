@@ -7,6 +7,7 @@ import { Avatar, focusRing, peopleOf, tintAt, TINTS } from "~/components/habits/
 import { NoteCards } from "~/components/habits/notes"
 import { HabitSheet, ReflectSheet, TogetherSheet } from "~/components/habits/sheets"
 import { CheckRow, ChoreRow, CountCard, HabitName, ItemTiles } from "~/components/habits/views"
+import { QadhaRow } from "~/components/qadha/QadhaRow"
 import { Button, buttonVariants } from "~/components/ui/button"
 import { startHabitSync } from "~/lib/habit-sync"
 import {
@@ -16,6 +17,7 @@ import {
   earnedNote,
   isDone,
   isDue,
+  linkOf,
   restartQuit,
   setValue,
   updateHabit,
@@ -191,7 +193,12 @@ export default function Habits() {
             <For each={checks()}>
               {(habit) => (
                 <div class={ROW_CARD}>
-                  <CheckRow habit={habit} value={value(habit)} onChange={change(habit)} onOpen={() => open(habit)} />
+                  <Show
+                    when={linkOf(habit) === "qadha"}
+                    fallback={<CheckRow habit={habit} value={value(habit)} onChange={change(habit)} onOpen={() => open(habit)} />}
+                  >
+                    <QadhaRow habit={habit} value={value(habit)} onOpen={() => open(habit)} />
+                  </Show>
                 </div>
               )}
             </For>

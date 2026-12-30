@@ -208,6 +208,14 @@ async function fetchDayLog(dateKey: string): Promise<DayEntry[]> {
   }))
 }
 
+// The same as useTodayPrayerLog, for code outside the screen.
+export function todayQadha(): DayEntry[] {
+  const dateKey = wibDateKey()
+  const uid = readStoredSession()?.user.id
+  const pending = getOps().filter((op) => op.uid === uid)
+  return withDayOps(queryClient.getQueryData<DayEntry[]>(["prayer-today", dateKey]) ?? [], pending, dateKey)
+}
+
 export function useTodayPrayerLog(): Accessor<DayEntry[]> {
   const dateKey = wibDateStr()
   const query = createQuery<DayEntry[]>(() => ({

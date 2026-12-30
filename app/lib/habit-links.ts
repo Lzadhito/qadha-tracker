@@ -1,5 +1,7 @@
-import { addDays, addHabit, currentHabits, fillDays, joinLearning, linkOf, type Habit, type HabitLink } from "~/lib/habits"
+import { addDays, addHabit, currentHabits, fillDays, joinLearning, linkOf, type Habit, type AppLink, type HabitLink } from "~/lib/habits"
 import { t } from "~/lib/i18n"
+import { hasQadha } from "~/lib/guards"
+import { pullQadhaDays, qadhaHabit } from "~/lib/qadha-habit"
 import { getSupabase, readStoredSession } from "~/lib/supabase"
 import { wibDateKey } from "~/lib/wib"
 
@@ -28,7 +30,7 @@ interface LinkInfo {
   weekdays?: number[]
 }
 
-export const LINKS: Record<HabitLink, LinkInfo> = {
+export const LINKS: Record<AppLink, LinkInfo> = {
   workout: {
     app: "Side Quest",
     icon: "/side-quest.svg",
@@ -83,16 +85,17 @@ async function pull(sync: () => Promise<void>): Promise<void> {
     .abortSignal(AbortSignal.timeout(REQUEST_TIMEOUT_MS))
   // Without knowing what was imported before, only the habits that are here get their recent days.
   const imported = error ? undefined : new Set((rows as { link: string }[]).map((row) => row.link))
+  await pullQadha(uid, imported, sync).catch(() => {}) // offline: next time
   // An Arabic or sirah habit that was brought in and removed stays removed.
   const removedBefore =
     (imported?.has("arabic") || imported?.has("sirah")) && !currentHabits().habits.some((h) => linkOf(h) === "nafahat")
-  const isNew = (link: HabitLink) =>
+  const isNew = (link: AppLink) =>
     imported !== undefined && !imported.has(link) && !(link === "nafahat" && removedBefore)
 
   const today = wibDateKey()
   const recent = addDays(today, -DAYS_BACK)
-  const byUrl = new Map<string, HabitLink[]>()
-  for (const link of Object.keys(LINKS) as HabitLink[]) {
+  const byUrl = new Map<string, AppLink[]>()
+  for (const link of Object.keys(LINKS) as AppLink[]) {
     const url = LINKS[link].days
     if (url && (isNew(link) || currentHabits().habits.some((h) => linkOf(h) === link))) {
       byUrl.set(url, [...(byUrl.get(url) ?? []), link])
@@ -106,7 +109,7 @@ async function pull(sync: () => Promise<void>): Promise<void> {
       // Signed out or switched account while asking
       const sameUser = () => readStoredSession()?.user.id === uid
       if (!days || !sameUser()) return
-      const done: HabitLink[] = []
+      const done: AppLink[] = []
       for (const link of links) {
         const found = LINKS[link].keys.map((key) => days[key])
         if (!found.every((list) => Array.isArray(list))) continue
@@ -131,11 +134,31 @@ async function pull(sync: () => Promise<void>): Promise<void> {
   )
 }
 
+// Whoever had set up qadha before it became a habit gets the habit once, or the qadha page would be
+// gone for them. It starts today: with all its history, past days that were complete would no longer be.
+async function pullQadha(uid: string, imported: Set<string> | undefined, sync: () => Promise<void>) {
+  if (imported && !imported.has("qadha") && (await hasQadha())) {
+    if (readStoredSession()?.user.id !== uid) return
+    if (!qadhaHabit(uid)) {
+      addHabit({ name: t("habits.presets.qadha"), kind: "check", link: "qadha" }, undefined, await habitIdFor(uid, "qadha"))
+    }
+    await sync()
+    if (readStoredSession()?.user.id === uid && !isUnsent("qadha")) {
+      const supabase = await getSupabase()
+      await supabase
+        .from("habit_imports")
+        .upsert([{ user_id: uid, link: "qadha" }], { onConflict: "user_id,link", ignoreDuplicates: true })
+        .abortSignal(AbortSignal.timeout(REQUEST_TIMEOUT_MS))
+    }
+  }
+  await pullQadhaDays(uid)
+}
+
 // The habits that hold this user's own days: theirs, or a shared one that each member does. A
 // habit someone else shared to be done once by anyone does not get this user's whole history.
 export const holdsMine = (habit: Habit, uid: string) => (habit.ownerId ?? uid) === uid || !!habit.each
 
-function bringIn(link: HabitLink, days: string[], uid: string, newId: string) {
+function bringIn(link: AppLink, days: string[], uid: string, newId: string) {
   let habits = currentHabits().habits.filter((h) => linkOf(h) === link && holdsMine(h, uid))
   if (habits.length === 0) {
     const name = t(`habits.presets.${link}`)

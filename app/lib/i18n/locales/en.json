@@ -59,8 +59,7 @@
     "subtitle": "Pick what you want to keep. You can change it any time.",
     "start": "Start",
     "own": "Write my own",
-    "skip": "Skip for now",
-    "qadha": "Have missed prayers to make up? The Qadha tab is there when you want it."
+    "skip": "Skip for now"
   },
   "qadhaIntro": {
     "title": "Make up your qadha",
@@ -86,9 +85,7 @@
   },
   "nav": {
     "settings": "Settings",
-    "label": "Main navigation",
-    "qadha": "Qadha",
-    "habits": "Habits"
+    "qadha": "Qadha"
   },
   "log": {
     "title": "Daily Log",
@@ -422,6 +419,7 @@
     "presets": {
       "workout": "Workout",
       "nafahat": "Learn Islam with Nafahat",
+      "qadha": "Make up qadha",
       "prayer": "Pray in congregation",
       "book": "Read before bed",
       "duha": "Duha prayer",
@@ -477,5 +475,17 @@
     "ios": "Tap Share, then \"Add to Home Screen\".",
     "install": "Install",
     "notNow": "Not now"
+  },
+  "qadhaHabit": {
+    "log": "Log",
+    "logMore": "Log more",
+    "setUp": "Set up",
+    "notSetUp": "Estimate what you owe first",
+    "fastsLeft_one": "{{count}} fast left",
+    "fastsLeft_other": "{{count}} fasts left",
+    "paidOff": "All paid off, alhamdulillah. You can remove this habit.",
+    "cardText": "Work through missed prayers and fasts. One a day is enough to tick it.",
+    "hint": "Ticked when you log a qadha prayer or fast on its page. One is enough for the day. Only you can see it, so it cannot be shared.",
+    "removeBody": "Only the habit goes. Your qadha counts and history stay, and you can open them from Settings."
   }
 }

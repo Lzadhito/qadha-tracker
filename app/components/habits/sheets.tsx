@@ -10,6 +10,7 @@ import { createGroup, joinGroup, saveMemberName } from "~/lib/habit-sync"
 import {
   cleanDays,
   earnedNote,
+  linkOf,
   MAX_REFLECTION,
   reflectionOn,
   reflectionsOf,
@@ -84,7 +85,7 @@ export function HabitSheet(props: {
               <ConfirmButton
                 label={t("habits.remove")}
                 title={t("habits.removeTitle", { name: habit().name })}
-                description={t("habits.removeBody")}
+                description={t(linkOf(habit()) === "qadha" ? "qadhaHabit.removeBody" : "habits.removeBody")}
                 confirmLabel={t("habits.remove")}
                 onConfirm={async () => {
                   removeHabit(habit().id)

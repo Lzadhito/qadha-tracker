@@ -1,5 +1,5 @@
 import { createMemo, createSignal, For, lazy, Loading, Show } from "solid-js"
-import { CalendarDays, CloudUpload, SlidersHorizontal } from "@lucide/solid"
+import { ArrowLeft, CalendarDays, CloudUpload, SlidersHorizontal } from "@lucide/solid"
 import { FastingCard } from "~/components/fasting/FastingCard"
 import { PrayerBand } from "~/components/prayer/PrayerBand"
 import { Button, buttonVariants } from "~/components/ui/button"
@@ -55,7 +55,16 @@ export default function Log() {
     <div class="mx-auto max-w-lg">
       <header class="bg-secondary px-5 pt-3 pb-3.5">
         <div class="flex items-center justify-between">
-          <p class="text-[15px]">{formatTodayDate()}</p>
+          <div class="flex items-center">
+            <a
+              href="/habits"
+              aria-label={t("common.back")}
+              class="-ml-3 grid size-11 place-items-center rounded-lg outline-none focus-visible:ring-[3px] focus-visible:ring-foreground"
+            >
+              <ArrowLeft class="size-[22px]" />
+            </a>
+            <p class="text-[15px]">{formatTodayDate()}</p>
+          </div>
           <a
             href="/settings"
             aria-label={t("nav.settings")}

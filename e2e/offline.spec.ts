@@ -28,7 +28,7 @@ test("starts offline with the last known counts", async ({ app, page, supabase }
   await goOffline(app, supabase)
   await page.goto("/")
   await expect(app.heading("habits.title")).toBeVisible()
-  await page.getByRole("link", { name: app.t("nav.qadha") }).click()
+  await page.goto("/log")
   await expect(app.homeTitle()).toBeVisible()
   await app.expectRemaining("subuh", 10)
 })

@@ -10,7 +10,7 @@ import { addHabit } from "~/lib/habits"
 import { t } from "~/lib/i18n"
 import { cn } from "~/lib/utils"
 
-const SUGGESTED = ["prayer", "quran", "dhikr", "book", "duha", "charity", "late"]
+const SUGGESTED = ["prayer", "quran", "dhikr", "book", "duha", "charity", "late", "qadha"]
 
 // The first screen of a new account: pick the first habits.
 export default function Welcome() {
@@ -83,7 +83,6 @@ export default function Welcome() {
               {t("welcome.skip")}
             </Button>
           </div>
-          <p class="text-sm text-muted-foreground">{t("welcome.qadha")}</p>
         </div>
       </Screen>
     </main>
