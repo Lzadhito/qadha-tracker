@@ -495,7 +495,19 @@
     "copied": "Code copied",
     "shareText": "Join {{group}} on Istiqamah with the code {{code}}",
     "groupEmpty": "No habits in this group yet.",
-    "saveName": "Save name"
+    "saveName": "Save name",
+    "stopSharing": "Stop sharing",
+    "stopSharingHint": "It stays with you, and the group no longer sees it.",
+    "removeSharedBody": "Everyone's days go with it, not only yours. This cannot be undone. To keep them, stop sharing instead.",
+    "members": "Members",
+    "leave": "Leave group",
+    "leaveTitle": "Leave {{group}}?",
+    "leaveBody": "The habits you made stay with you, private. The others keep a copy with their own days.",
+    "removeMemberTitle": "Remove {{name}}?",
+    "removeMemberBody": "The habits they made stay with them, and the group keeps a copy with everyone else's days. The invite code changes too.",
+    "newCode": "New invite code",
+    "newCodeHint": "The old code stops working. People already in the group stay.",
+    "codeChanged": "The invite code is new."
   },
   "install": {
     "title": "Install Istiqamah",

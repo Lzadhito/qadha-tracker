@@ -493,7 +493,19 @@
     "copied": "Kode disalin",
     "shareText": "Gabung ke {{group}} di Istiqamah dengan kode {{code}}",
     "groupEmpty": "Belum ada habit di grup ini.",
-    "saveName": "Simpan nama"
+    "saveName": "Simpan nama",
+    "stopSharing": "Berhenti berbagi",
+    "stopSharingHint": "Habit ini tetap milikmu, dan grup tidak lagi melihatnya.",
+    "removeSharedBody": "Catatan semua orang ikut terhapus, bukan cuma punyamu, dan tidak bisa dikembalikan. Kalau mau disimpan, pilih berhenti berbagi.",
+    "members": "Anggota",
+    "leave": "Keluar dari grup",
+    "leaveTitle": "Keluar dari {{group}}?",
+    "leaveBody": "Habit yang kamu buat tetap milikmu, jadi pribadi. Yang lain mendapat salinannya beserta catatan mereka sendiri.",
+    "removeMemberTitle": "Keluarkan {{name}}?",
+    "removeMemberBody": "Habit buatannya tetap miliknya, dan grup mendapat salinannya beserta catatan anggota lain. Kode undangan juga diganti.",
+    "newCode": "Ganti kode undangan",
+    "newCodeHint": "Kode lama tidak berlaku lagi. Yang sudah bergabung tetap di grup.",
+    "codeChanged": "Kode undangan sudah diganti."
   },
   "install": {
     "title": "Install Istiqamah",

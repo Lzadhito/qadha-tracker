@@ -3,7 +3,7 @@ import type { BrowserContext, Route } from "@playwright/test"
 // Just enough of Supabase Auth and PostgREST for this app, held in memory per test.
 
 export type Row = Record<string, unknown>
-type Table = "profiles" | "prayer_ledger" | "fasting_ledger" | "habits" | "habit_logs" | "habit_groups" | "habit_group_members" | "habit_member_logs" | "habit_imports" | "habit_reflections"
+type Table = "profiles" | "prayer_ledger" | "fasting_ledger" | "habits" | "habit_logs" | "habit_groups" | "habit_group_members" | "habit_member_logs" | "habit_imports" | "habit_reflections" | "habit_notes"
 
 export const UID = "00000000-0000-4000-8000-000000000001"
 
@@ -70,7 +70,7 @@ function matchesOr(row: Row, value: string): boolean {
 
 export class SupabaseStub {
   offline = false
-  tables: Record<Table, Row[]> = { profiles: [], prayer_ledger: [], fasting_ledger: [], habits: [], habit_logs: [], habit_groups: [], habit_group_members: [], habit_member_logs: [], habit_imports: [], habit_reflections: [] }
+  tables: Record<Table, Row[]> = { profiles: [], prayer_ledger: [], fasting_ledger: [], habits: [], habit_logs: [], habit_groups: [], habit_group_members: [], habit_member_logs: [], habit_imports: [], habit_reflections: [], habit_notes: [] }
   // What another member shares, out of sight until this user joins with the group's code
   hiddenGroups: Row[] = []
   hiddenHabits: Row[] = []
@@ -125,7 +125,7 @@ export class SupabaseStub {
 
     const path = url.pathname.slice("/rest/v1/".length)
     if (path === "rpc/delete_account") {
-      this.tables = { profiles: [], prayer_ledger: [], fasting_ledger: [], habits: [], habit_logs: [], habit_groups: [], habit_group_members: [], habit_member_logs: [], habit_imports: [], habit_reflections: [] }
+      this.tables = { profiles: [], prayer_ledger: [], fasting_ledger: [], habits: [], habit_logs: [], habit_groups: [], habit_group_members: [], habit_member_logs: [], habit_imports: [], habit_reflections: [], habit_notes: [] }
       return reply(204)
     }
 
@@ -143,6 +143,26 @@ export class SupabaseStub {
       const { new_name } = request.postDataJSON() as { new_name: string }
       for (const member of this.tables.habit_group_members) if (member.user_id === UID) member.name = new_name
       return reply(204)
+    }
+
+    // The group changes, as far as this user's own screen sees them
+    if (path === "rpc/leave_habit_group") {
+      const { gid } = request.postDataJSON() as { gid: string }
+      this.tables.habit_groups = this.tables.habit_groups.filter((g) => g.id !== gid)
+      this.tables.habit_group_members = this.tables.habit_group_members.filter((m) => m.group_id !== gid)
+      this.tables.habits = this.tables.habits.filter((h) => h.group_id !== gid || h.user_id === UID)
+      for (const h of this.tables.habits) if (h.group_id === gid) h.group_id = null
+      return reply(204)
+    }
+    if (path === "rpc/remove_habit_group_member") {
+      const { gid, member } = request.postDataJSON() as { gid: string; member: string }
+      this.tables.habit_group_members = this.tables.habit_group_members.filter((m) => m.group_id !== gid || m.user_id !== member)
+      return reply(204)
+    }
+    if (path === "rpc/new_invite_code") {
+      const { gid } = request.postDataJSON() as { gid: string }
+      for (const g of this.tables.habit_groups) if (g.id === gid) g.invite_code = "FRESH123"
+      return reply(200, "FRESH123")
     }
 
     const table = path as Table

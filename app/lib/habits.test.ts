@@ -344,7 +344,8 @@ describe("the note to yourself", () => {
     updateHabit(id, { name: "Baca buku" }, today)
     expect(earnedNote(currentHabits(), get(), today)).toBe("Bangga!")
     updateHabit(id, { note: " " }, today)
-    expect(get()).not.toHaveProperty("note")
+    // Kept as empty, which tells the server to clear its copy
+    expect(get().note).toBe("")
     expect(get()).not.toHaveProperty("noteSeen")
   })
 })

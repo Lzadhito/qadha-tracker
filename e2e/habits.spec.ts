@@ -571,3 +571,25 @@ test("several notes are paged, by swiping or by the dots", async ({ app, page, s
   await expect(second).toBeInViewport()
   await expect(dot(1)).toHaveCount(0)
 })
+
+test("leaves a group, keeping your own habits", async ({ app, page, supabase }) => {
+  supabase.tables.habit_groups.push(group)
+  supabase.tables.habit_group_members.push(
+    { group_id: "g1", user_id: "spouse", name: "Aisyah" },
+    { group_id: "g1", user_id: UID, name: "Dito" }
+  )
+  supabase.tables.habits.push(habit("m1", "My reading", { group_id: "g1" }), habit("s1", "Her reading", { user_id: "spouse", group_id: "g1" }))
+  await page.goto("/habits")
+  await page.getByRole("link", { name: "Family" }).click()
+  await app.button("habits.members").click()
+  // Only the creator removes people or changes the code
+  await expect(app.button("common.remove")).toHaveCount(0)
+  await expect(app.button("habits.newCode")).toHaveCount(0)
+  await app.button("habits.leave").click()
+  await page.getByRole("alertdialog").getByRole("button", { name: app.t("habits.leave") }).click()
+
+  await expect(page).toHaveURL(/\/habits$/)
+  await expect(page.getByRole("link", { name: "Family" })).toHaveCount(0)
+  await expect(box(page, "My reading")).toBeVisible()
+  await expect(box(page, "Her reading")).toHaveCount(0)
+})

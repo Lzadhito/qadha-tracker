@@ -72,7 +72,14 @@ interface ReflectionRow {
   body: string
 }
 
+interface NoteRow {
+  habit_id: string
+  body: string
+  seen: boolean
+}
+
 interface Rows {
+  notes?: NoteRow[]
   habits: HabitRow[]
   logs: LogRow[]
   memberLogs?: MemberLogRow[]
@@ -97,11 +104,15 @@ function eachOn(habits: Habit[]) {
   }
 }
 
-export function fromRows({ habits, logs, memberLogs = [], reflections = [], groups = [], members = [] }: Rows, uid = ""): HabitStore {
+export function fromRows({ habits, logs, notes = [], memberLogs = [], reflections = [], groups = [], members = [] }: Rows, uid = ""): HabitStore {
   const out: HabitStore = { habits: [], logs: {}, reflections: {}, groups: [], others: {} }
   for (const h of habits) {
-    // Only for the member who wrote it
-    const { note, noteSeen, ...details } = h.details
+    // Only for the member who wrote it. The database keeps it apart (migration 15); until that has
+    // run it still comes with the habit.
+    const { note: inDetails, noteSeen: seenInDetails, ...details } = h.details
+    const row = notes.find((n) => n.habit_id === h.id)
+    const note = row ? row.body : inDetails
+    const noteSeen = row ? row.seen : seenInDetails
     out.habits.push({
       id: h.id,
       name: h.name,
@@ -217,7 +228,7 @@ async function allRows<Row>(
 
 async function load(supabase: SupabaseClient, uid: string): Promise<HabitStore> {
   const memberLogs = () => supabase.from("habit_member_logs").select("habit_id, user_id, day, value")
-  const [habits, logs, mine, others, groups, members] = await Promise.all([
+  const [habits, logs, mine, others, groups, members, notes] = await Promise.all([
     allRows<HabitRow>((from, to) =>
       supabase
         .from("habits")
@@ -264,8 +275,19 @@ async function load(supabase: SupabaseClient, uid: string): Promise<HabitStore> 
         .range(from, to)
         .abortSignal(timeout())
     ),
+    allRows<NoteRow>((from, to) =>
+      supabase.from("habit_notes").select("habit_id, body, seen").order("habit_id").range(from, to).abortSignal(timeout())
+    ).catch((error) => {
+      if (isMissing(error)) return []
+      throw error
+    }),
   ])
-  return fromRows({ habits, logs, memberLogs: [...mine, ...others], groups, members }, uid)
+  return fromRows({ habits, logs, memberLogs: [...mine, ...others], groups, members, notes }, uid)
+}
+
+// The table is not there yet: its migration has not run.
+function isMissing(error: { code?: string }): boolean {
+  return error.code === "PGRST205" || error.code === "42P01"
 }
 
 // Apart from the rest, so habits keep syncing where the table does not exist yet (migration 13). What
@@ -326,6 +348,19 @@ export async function saveMemberName(name: string): Promise<void> {
   if (error) throw error
   await syncHabits()
 }
+
+// Sends what is waiting first, so today's ticks are part of what the others keep.
+async function changeGroup(fn: string, args: Record<string, string>): Promise<void> {
+  await syncHabits()
+  const supabase = await getSupabase()
+  const { error } = await supabase.rpc(fn, args)
+  if (error) throw error
+  await syncHabits()
+}
+
+export const leaveGroup = (groupId: string) => changeGroup("leave_habit_group", { gid: groupId })
+export const removeMember = (groupId: string, userId: string) => changeGroup("remove_habit_group_member", { gid: groupId, member: userId })
+export const newInviteCode = (groupId: string) => changeGroup("new_invite_code", { gid: groupId })
 
 async function sendPending(supabase: SupabaseClient, uid: string): Promise<void> {
   const s = currentHabits()

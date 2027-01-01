@@ -6,7 +6,7 @@ import { ConfirmButton } from "~/components/ui/confirm-dialog"
 import { Field } from "~/components/ui/field"
 import { Sheet } from "~/components/ui/sheet"
 import { formatFullDate } from "~/lib/format"
-import { createGroup, joinGroup, saveMemberName } from "~/lib/habit-sync"
+import { createGroup, joinGroup, leaveGroup, newInviteCode, removeMember, saveMemberName } from "~/lib/habit-sync"
 import {
   cleanDays,
   earnedNote,
@@ -17,6 +17,7 @@ import {
   removeHabit,
   setReflection,
   streakOf,
+  updateHabit,
   type Habit,
   type HabitGroup,
   type HabitStore,
@@ -24,7 +25,7 @@ import {
 import { t } from "~/lib/i18n"
 import { getLocalProfile } from "~/lib/local-profile"
 import { cn } from "~/lib/utils"
-import { inputClass } from "./parts"
+import { Avatar, inputClass, type Person } from "./parts"
 
 // Opened by tapping a habit's name.
 export function HabitSheet(props: {
@@ -82,10 +83,25 @@ export function HabitSheet(props: {
                 <Pencil />
                 {t("habits.edit")}
               </a>
+              <Show when={habit().groupId}>
+                <div class="space-y-1.5">
+                  <Button
+                    variant="outline"
+                    class="w-full"
+                    onClick={() => {
+                      updateHabit(habit().id, { groupId: undefined, each: false })
+                      props.onClose()
+                    }}
+                  >
+                    {t("habits.stopSharing")}
+                  </Button>
+                  <p class="text-sm text-muted-foreground">{t("habits.stopSharingHint")}</p>
+                </div>
+              </Show>
               <ConfirmButton
                 label={t("habits.remove")}
                 title={t("habits.removeTitle", { name: habit().name })}
-                description={t(linkOf(habit()) === "qadha" ? "qadhaHabit.removeBody" : "habits.removeBody")}
+                description={t(linkOf(habit()) === "qadha" ? "qadhaHabit.removeBody" : habit().groupId ? "habits.removeSharedBody" : "habits.removeBody")}
                 confirmLabel={t("habits.remove")}
                 onConfirm={async () => {
                   removeHabit(habit().id)
@@ -267,6 +283,76 @@ export function InviteSheet(props: { group: HabitGroup | undefined; onClose: () 
           </>
         )}
       </Show>
+    </Sheet>
+  )
+}
+
+// Who is in the group: leave it, and for its creator, remove someone or change the code.
+export function MembersSheet(props: {
+  group: HabitGroup
+  people: Person[]
+  me?: string
+  open: boolean
+  onClose: () => void
+  onLeft: () => void
+}) {
+  const [busy, run] = useRequest()
+  return (
+    <Sheet open={props.open} onOpenChange={(open) => !open && props.onClose()} title={t("habits.members")}>
+      <ul class="space-y-2">
+        <For each={props.people} keyed={(person) => person.id}>
+          {(person) => (
+            <li class="flex min-h-11 items-center gap-2.5">
+              <Avatar person={person()} />
+              <span class="min-w-0 flex-1 truncate font-semibold">{person().label}</span>
+              <Show when={props.group.createdByMe && person().id !== props.me}>
+                <div class="w-28">
+                  <ConfirmButton
+                    label={t("common.remove")}
+                    title={t("habits.removeMemberTitle", { name: person().label })}
+                    description={t("habits.removeMemberBody")}
+                    confirmLabel={t("common.remove")}
+                    disabled={busy()}
+                    onConfirm={() => run(() => removeMember(props.group.id, person().id))}
+                  />
+                </div>
+              </Show>
+            </li>
+          )}
+        </For>
+      </ul>
+      <Show when={props.group.createdByMe}>
+        <div class="space-y-1.5">
+          <Button
+            variant="outline"
+            class="w-full"
+            disabled={busy()}
+            onClick={() =>
+              void run(async () => {
+                await newInviteCode(props.group.id)
+                toast(t("habits.codeChanged"))
+              })
+            }
+          >
+            {t("habits.newCode")}
+          </Button>
+          <p class="text-sm text-muted-foreground">{t("habits.newCodeHint")}</p>
+        </div>
+      </Show>
+      <ConfirmButton
+        label={t("habits.leave")}
+        title={t("habits.leaveTitle", { group: props.group.name })}
+        description={t("habits.leaveBody")}
+        confirmLabel={t("habits.leave")}
+        disabled={busy()}
+        onConfirm={() =>
+          run(async () => {
+            // Away first: this page has nothing to show once the group is gone.
+            await leaveGroup(props.group.id)
+            props.onLeft()
+          })
+        }
+      />
     </Sheet>
   )
 }
