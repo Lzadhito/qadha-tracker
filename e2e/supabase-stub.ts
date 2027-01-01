@@ -145,6 +145,18 @@ export class SupabaseStub {
       return reply(204)
     }
 
+    if (path === "rpc/habit_invite_preview") {
+      const { code } = request.postDataJSON() as { code: string }
+      const group = this.hiddenGroups.find((g) => g.invite_code === code)
+      if (!group) return reply(200, null)
+      return reply(200, {
+        name: group.name,
+        inviter: this.hiddenMembers[0]?.name ?? null,
+        count: this.hiddenMembers.length,
+        habits: this.hiddenHabits.map((h) => ({ name: h.name, kind: h.kind, target: h.target, unit: null })),
+      })
+    }
+
     // The group changes, as far as this user's own screen sees them
     if (path === "rpc/leave_habit_group") {
       const { gid } = request.postDataJSON() as { gid: string }

@@ -488,10 +488,9 @@
     "joinGroup": "Gabung",
     "groupFailed": "Grup belum bisa diproses. Periksa koneksi, lalu coba lagi.",
     "inviteTo": "Undang ke {{group}}",
-    "inviteHint": "Minta mereka buka Habit, ketuk Habit bersama, lalu masukkan kode ini.",
-    "shareCode": "Bagikan kode",
+    "inviteHint": "Kirim link-nya. Mereka masuk dengan Google, langsung bergabung.",
     "copied": "Kode disalin",
-    "shareText": "Gabung ke {{group}} di Istiqamah dengan kode {{code}}",
+    "shareText": "Gabung ke {{group}} di Istiqamah: {{url}}",
     "groupEmpty": "Belum ada habit di grup ini.",
     "saveName": "Simpan nama",
     "stopSharing": "Berhenti berbagi",
@@ -505,7 +504,10 @@
     "removeMemberBody": "Habit buatannya tetap miliknya, dan grup mendapat salinannya beserta catatan anggota lain. Kode undangan juga diganti.",
     "newCode": "Ganti kode undangan",
     "newCodeHint": "Kode lama tidak berlaku lagi. Yang sudah bergabung tetap di grup.",
-    "codeChanged": "Kode undangan sudah diganti."
+    "codeChanged": "Kode undangan sudah diganti.",
+    "shareLink": "Bagikan link undangan",
+    "inviteByCode": "Atau mereka buka Habit, ketuk Habit bersama, lalu masukkan kode ini.",
+    "inviteSees": "Siapa pun yang punya link bisa melihat nama grup, namamu, dan nama habit di dalamnya."
   },
   "install": {
     "title": "Install Istiqamah",
@@ -524,5 +526,15 @@
     "cardText": "Cicil salat dan puasa yang tertinggal. Satu sehari sudah cukup untuk tercentang.",
     "hint": "Tercentang kalau kamu mencatat salat atau puasa qadha di halamannya. Satu sudah cukup untuk hari itu. Hanya kamu yang bisa melihatnya, jadi tidak bisa dibagikan.",
     "removeBody": "Yang terhapus hanya habit-nya. Hitungan dan riwayat qadha tetap ada, dan bisa dibuka dari Pengaturan."
+  },
+  "invite": {
+    "title": "{{name}} mengajakmu ke {{group}}",
+    "titleNoName": "Kamu diajak ke {{group}}",
+    "plain": "Kamu diajak ke sebuah grup",
+    "people": "{{count}} orang di grup ini",
+    "google": "Gabung dengan Google",
+    "nameHint": "Grup melihat nama depanmu. Emailmu tetap pribadi.",
+    "gone": "Link undangan ini sudah tidak berlaku",
+    "full": "Grup ini penuh. Isinya maksimal 10 orang."
   }
 }

@@ -91,6 +91,7 @@ export const Router = createRouter({
   routes: [
     { path: "/", component: Front },
     { path: "/auth/sign-in", component: lazy(() => import("~/routes/_auth/sign-in")) },
+    { path: "/join/:code", component: lazy(() => import("~/routes/join")) },
     { path: "/auth/sign-up", component: () => <Redirect to="/auth/sign-in" /> },
     { path: "/auth/callback", component: lazy(() => import("~/routes/_auth/callback")) },
     {

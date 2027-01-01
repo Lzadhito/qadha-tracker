@@ -338,7 +338,9 @@ export async function joinGroup(code: string, myName: string): Promise<string> {
   const supabase = await getSupabase()
   const { data, error } = await supabase.rpc("join_habit_group", { code: code.trim().toUpperCase() })
   if (error) throw error
-  await saveMemberName(myName)
+  // Without a name the group page asks for one.
+  if (myName.trim()) await saveMemberName(myName)
+  else await syncHabits()
   return data as string
 }
 
@@ -361,6 +363,9 @@ async function changeGroup(fn: string, args: Record<string, string>): Promise<vo
 export const leaveGroup = (groupId: string) => changeGroup("leave_habit_group", { gid: groupId })
 export const removeMember = (groupId: string, userId: string) => changeGroup("remove_habit_group_member", { gid: groupId, member: userId })
 export const newInviteCode = (groupId: string) => changeGroup("new_invite_code", { gid: groupId })
+
+// The name this user shows in one group.
+export const saveGroupName = (groupId: string, name: string) => changeGroup("set_habit_group_name", { gid: groupId, new_name: name.trim() })
 
 async function sendPending(supabase: SupabaseClient, uid: string): Promise<void> {
   const s = currentHabits()
