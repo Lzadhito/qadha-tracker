@@ -3,7 +3,7 @@ import type { BrowserContext, Route } from "@playwright/test"
 // Just enough of Supabase Auth and PostgREST for this app, held in memory per test.
 
 export type Row = Record<string, unknown>
-type Table = "profiles" | "prayer_ledger" | "fasting_ledger" | "habits" | "habit_logs" | "habit_groups" | "habit_group_members" | "habit_member_logs" | "habit_imports" | "habit_reflections" | "habit_notes"
+type Table = "profiles" | "prayer_ledger" | "fasting_ledger" | "habits" | "habit_logs" | "habit_groups" | "habit_group_members" | "habit_member_logs" | "habit_imports" | "habit_reflections" | "habit_notes" | "habit_cheers"
 
 export const UID = "00000000-0000-4000-8000-000000000001"
 
@@ -70,7 +70,7 @@ function matchesOr(row: Row, value: string): boolean {
 
 export class SupabaseStub {
   offline = false
-  tables: Record<Table, Row[]> = { profiles: [], prayer_ledger: [], fasting_ledger: [], habits: [], habit_logs: [], habit_groups: [], habit_group_members: [], habit_member_logs: [], habit_imports: [], habit_reflections: [], habit_notes: [] }
+  tables: Record<Table, Row[]> = { profiles: [], prayer_ledger: [], fasting_ledger: [], habits: [], habit_logs: [], habit_groups: [], habit_group_members: [], habit_member_logs: [], habit_imports: [], habit_reflections: [], habit_notes: [], habit_cheers: [] }
   // What another member shares, out of sight until this user joins with the group's code
   hiddenGroups: Row[] = []
   hiddenHabits: Row[] = []
@@ -125,7 +125,7 @@ export class SupabaseStub {
 
     const path = url.pathname.slice("/rest/v1/".length)
     if (path === "rpc/delete_account") {
-      this.tables = { profiles: [], prayer_ledger: [], fasting_ledger: [], habits: [], habit_logs: [], habit_groups: [], habit_group_members: [], habit_member_logs: [], habit_imports: [], habit_reflections: [], habit_notes: [] }
+      this.tables = { profiles: [], prayer_ledger: [], fasting_ledger: [], habits: [], habit_logs: [], habit_groups: [], habit_group_members: [], habit_member_logs: [], habit_imports: [], habit_reflections: [], habit_notes: [], habit_cheers: [] }
       return reply(204)
     }
 
@@ -217,12 +217,14 @@ export class SupabaseStub {
       const incoming = Array.isArray(body) ? body : [body]
       const key = url.searchParams.get("on_conflict") ?? "id"
       const upsert = headers.prefer?.includes("merge-duplicates")
+      const ignore = headers.prefer?.includes("ignore-duplicates")
       const stored: Row[] = []
       for (const row of incoming) {
         const keys = key.split(",")
         const existing = keys.some((k) => row[k] === undefined)
           ? undefined
           : this.tables[table].find((r) => keys.every((k) => r[k] === row[k]))
+        if (existing && ignore) continue
         if (existing && !upsert) return reply(409, { code: "23505", message: "duplicate key" })
         if (existing) stored.push(Object.assign(existing, row))
         else {

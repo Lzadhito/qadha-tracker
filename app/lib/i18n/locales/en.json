@@ -514,7 +514,11 @@
     "friendsTwoDone": "{{name}} and {{other}} are done",
     "friendsManyDone": "{{count}} friends are done",
     "daysTogether_one": "day together in {{month}}",
-    "daysTogether_other": "days together in {{month}}"
+    "daysTogether_other": "days together in {{month}}",
+    "cheer": "Cheer",
+    "cheerName": "Cheer {{name}}",
+    "cheerSent": "Cheered",
+    "cheered": "{{name}} cheered your {{habit}}"
   },
   "install": {
     "title": "Install Istiqamah",

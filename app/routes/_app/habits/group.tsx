@@ -7,6 +7,7 @@ import { InviteSheet, MembersSheet, NameForm, ReflectSheet } from "~/components/
 import { CheckRow, CountCard, HabitName, ItemTiles } from "~/components/habits/views"
 import { NotFound } from "~/components/screens"
 import { Button } from "~/components/ui/button"
+import { track } from "~/lib/analytics"
 import { daysOfMonth } from "~/lib/habit-calendar"
 import { startHabitSync, syncHabits } from "~/lib/habit-sync"
 import {
@@ -16,6 +17,8 @@ import {
   choreOn,
   cleanDays,
   daysTogether,
+  hasCheered,
+  sendCheer,
   isDone,
   isDue,
   setValue,
@@ -38,6 +41,12 @@ function EachCard(props: { habit: Habit; tint: Tint; people: Person[]; me?: stri
     const store = person.id === props.me ? props.store : { ...props.store, logs: props.store.others?.[person.id] ?? {} }
     return amountOf(props.habit, valueOn(store, props.today, props.habit.id))
   }
+  // For a friend who finished today, once the server can keep cheers
+  const cheer = (person: Person) => {
+    if (!props.me || person.id === props.me || !props.store.cheers) return undefined
+    const { done, of } = amount(person)
+    return done >= of ? { day: props.today, habitId: props.habit.id, from: props.me, to: person.id } : undefined
+  }
   return (
     <section class="rounded-[18px] px-3.5 pt-3 pb-2" style={{ background: props.tint.fill }}>
       <div class="flex items-baseline justify-between gap-3">
@@ -50,7 +59,33 @@ function EachCard(props: { habit: Habit; tint: Tint; people: Person[]; me?: stri
       </div>
       <ul>
         <For each={props.people}>
-          {(person) => <MemberBar person={person} done={amount(person).done} of={amount(person).of} />}
+          {(person) => (
+            <MemberBar
+              person={person}
+              done={amount(person).done}
+              of={amount(person).of}
+              cheering={!!cheer(person)}
+              action={
+                <Show when={cheer(person)}>
+                  {(c) => (
+                    <Button
+                      variant="secondary"
+                      class="bg-white [--edge:var(--soft-edge)]"
+                      aria-label={t("habits.cheerName", { name: person.label })}
+                      disabled={hasCheered(props.store, c())}
+                      onClick={() => {
+                        sendCheer(c())
+                        track("cheer_sent")
+                      }}
+                    >
+                      <span aria-hidden="true">🌱</span>
+                      {hasCheered(props.store, c()) ? t("habits.cheerSent") : t("habits.cheer")}
+                    </Button>
+                  )}
+                </Show>
+              }
+            />
+          )}
         </For>
       </ul>
     </section>

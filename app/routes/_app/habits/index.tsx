@@ -4,7 +4,7 @@ import { toast } from "solid-sonner"
 import { Sunrise } from "~/components/habits/art"
 import { HabitCalendar } from "~/components/habits/calendar"
 import { Avatar, focusRing, FriendsDone, peopleOf, tintAt, TINTS } from "~/components/habits/parts"
-import { NoteCards } from "~/components/habits/notes"
+import { CheerCards, NoteCards } from "~/components/habits/notes"
 import { HabitSheet, InviteSheet, ReflectSheet, TogetherSheet } from "~/components/habits/sheets"
 import { CheckRow, ChoreRow, CountCard, HabitName, ItemTiles } from "~/components/habits/views"
 import { QadhaRow } from "~/components/qadha/QadhaRow"
@@ -176,6 +176,8 @@ export default function Habits() {
         <Show when={notes().length > 0}>
           <NoteCards habits={notes()} onRead={(habit) => updateHabit(habit.id, { noteSeen: true })} />
         </Show>
+
+        <CheerCards store={store()} me={me} />
 
         <For each={lists()}>
           {(habit) => (

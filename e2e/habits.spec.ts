@@ -614,3 +614,27 @@ test("shows who is done on the daily list, and the days done together", async ({
   await expect(page.getByText(app.t("habits.daysTogether", { count: 1, month }))).toBeVisible()
   await box(page, "Read together").or(page.getByRole("heading", { name: "Read together" })).first().waitFor()
 })
+
+test("cheers a friend who is done, once, and shows a cheer received", async ({ app, page, supabase }) => {
+  supabase.tables.habit_groups.push(group)
+  supabase.tables.habit_group_members.push(
+    { group_id: "g1", user_id: "spouse", name: "Aisyah" },
+    { group_id: "g1", user_id: UID, name: "Dito" }
+  )
+  supabase.tables.habits.push(habit("m1", "Morning walk", { group_id: "g1", details: { each: true } }))
+  supabase.tables.habit_member_logs.push({ habit_id: "m1", user_id: "spouse", day: TODAY, value: 1 })
+  supabase.tables.habit_cheers.push({ habit_id: "m1", day: TODAY, from_user: "spouse", to_user: UID })
+  await page.goto("/habits")
+  const card = page.getByText(app.t("habits.cheered", { name: "Aisyah", habit: "Morning walk" }))
+  await expect(card).toBeVisible()
+  await app.button("common.close").click()
+  await expect(card).toHaveCount(0)
+  await page.reload()
+  await expect(page.getByText(app.t("habits.friendDone", { name: "Aisyah" }))).toBeVisible()
+  await expect(card).toHaveCount(0)
+
+  await page.getByRole("link", { name: "Family" }).click()
+  await app.button("habits.cheerName", { name: "Aisyah" }).click()
+  await expect(app.button("habits.cheerName", { name: "Aisyah" })).toBeDisabled()
+  await expect.poll(() => supabase.tables.habit_cheers.filter((c) => c.from_user === UID)).toMatchObject([{ habit_id: "m1", day: TODAY, to_user: "spouse" }])
+})
