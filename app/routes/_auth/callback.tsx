@@ -3,6 +3,7 @@ import { track } from "~/lib/analytics"
 import { useNavigate } from "@solidjs/router"
 import { AuthScreen } from "~/components/auth/AuthScreen"
 import { locale, t } from "~/lib/i18n"
+import { pendingInvite } from "~/lib/invite"
 import { getSupabase } from "~/lib/supabase"
 
 async function resolvePostAuth(userId: string) {
@@ -18,8 +19,9 @@ async function resolvePostAuth(userId: string) {
       .from("profiles")
       .insert({ user_id: userId, locale: locale(), timezone: "Asia/Jakarta" })
   }
-  // Home sends a new user on to the welcome screen.
-  return "/"
+  // Back to the invite they signed in for. Otherwise home, which sends a new user to the welcome screen.
+  const code = pendingInvite()
+  return code ? `/join/${code}` : "/"
 }
 
 export default function Callback() {

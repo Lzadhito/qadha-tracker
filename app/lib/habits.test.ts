@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 import {
   addDays,
   addHabit,
+  daysTogether,
   amountOf,
   asksReflection,
   choreOn,
@@ -344,7 +345,36 @@ describe("the note to yourself", () => {
     updateHabit(id, { name: "Baca buku" }, today)
     expect(earnedNote(currentHabits(), get(), today)).toBe("Bangga!")
     updateHabit(id, { note: " " }, today)
-    expect(get()).not.toHaveProperty("note")
+    // Kept as empty, which tells the server to clear its copy
+    expect(get().note).toBe("")
     expect(get()).not.toHaveProperty("noteSeen")
+  })
+})
+
+describe("days together", () => {
+  const group = { id: "g1", name: "Quran", inviteCode: "A", createdByMe: true, members: [{ id: "me" }, { id: "rani" }, { id: "fajar" }] }
+  const habit = { id: "h1", name: "Baca", kind: "count" as const, target: 2, groupId: "g1", each: true }
+  const store = {
+    habits: [habit],
+    logs: { "2027-01-01": { h1: 2 }, "2027-01-02": { h1: 2 } },
+    others: {
+      rani: { "2027-01-01": { h1: 2 }, "2027-01-02": { h1: 1 }, "2027-01-03": { h1: 2 } },
+      fajar: { "2027-01-03": { h1: 3 } },
+      gone: { "2027-01-02": { h1: 2 } },
+    },
+  }
+  const days = ["2027-01-01", "2027-01-02", "2027-01-03", "2027-01-04"]
+
+  it("counts a day when two members finished, with or without this user", () => {
+    expect(daysTogether(store, group, days, "me")).toEqual(["2027-01-01", "2027-01-03"])
+  })
+
+  it("is the same for every member", () => {
+    const ranis = { habits: [habit], logs: store.others.rani, others: { me: store.logs, fajar: store.others.fajar } }
+    expect(daysTogether(ranis, group, days, "rani")).toEqual(daysTogether(store, group, days, "me"))
+  })
+
+  it("leaves out habits done once for everyone", () => {
+    expect(daysTogether({ ...store, habits: [{ ...habit, each: false }] }, group, days, "me")).toEqual([])
   })
 })

@@ -163,12 +163,45 @@ export function Avatar(props: { person: Pick<Person, "label" | "color">; size?: 
   )
 }
 
-export function MemberBar(props: { person: Person; done: number; of: number }) {
+// The others in a shared habit, on the daily list: a tick on whoever is done, nothing on the rest.
+export function FriendsDone(props: { people: Person[]; done: string[] }) {
+  const done = () => props.people.filter((p) => props.done.includes(p.id))
+  const line = () => {
+    const [first, second] = done()
+    if (!first) return ""
+    if (done().length === 1) return t("habits.friendDone", { name: first.label })
+    return done().length === 2
+      ? t("habits.friendsTwoDone", { name: first.label, other: second!.label })
+      : t("habits.friendsManyDone", { count: done().length })
+  }
+  return (
+    <div class="flex items-center gap-2 py-1">
+      <span class="flex gap-1">
+        <For each={props.people}>
+          {(person) => (
+            <span class="relative">
+              <Avatar person={person} size={28} />
+              <Show when={props.done.includes(person.id)}>
+                <span class="absolute -right-1 -bottom-0.5 grid size-3.5 place-items-center rounded-full bg-primary text-white ring-2 ring-white">
+                  <Check class="size-2.5" stroke-width={4} aria-hidden="true" />
+                </span>
+              </Show>
+            </span>
+          )}
+        </For>
+      </span>
+      <span class="min-w-0 truncate text-sm">{line()}</span>
+    </div>
+  )
+}
+
+export function MemberBar(props: { person: Person; done: number; of: number; cheering?: boolean; action?: JSX.Element }) {
   return (
     <li class="flex h-[42px] items-center gap-2.5 text-[15px]">
       <Avatar person={props.person} />
       <span class="w-16 truncate font-semibold">{props.person.label}</span>
-      <span aria-hidden="true" class="h-2.5 flex-1 overflow-hidden rounded-full bg-white">
+      {/* A full bar says nothing the count does not, so it makes room for the cheer button */}
+      <span aria-hidden="true" class={cn("h-2.5 flex-1 overflow-hidden rounded-full bg-white", props.cheering && "invisible")}>
         <span
           class="block h-full rounded-full bg-primary transition-[width] duration-300"
           style={{ width: `${Math.min(100, (props.done / props.of) * 100)}%` }}
@@ -177,6 +210,7 @@ export function MemberBar(props: { person: Person; done: number; of: number }) {
       <span class="min-w-8 text-right tabular-nums">
         {props.done}/{props.of}
       </span>
+      {props.action}
     </li>
   )
 }

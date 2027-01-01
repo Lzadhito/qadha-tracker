@@ -93,7 +93,17 @@ export type HabitLogs = Record<string, Record<string, number>>
 // dateKey -> habit id -> what this user wrote that day; empty = cleared
 export type HabitReflections = Record<string, Record<string, string>>
 
+// One tap to a friend who finished a shared habit
+export interface Cheer {
+  day: string
+  habitId: string
+  from: string
+  to: string
+}
+
 export interface HabitStore {
+  // Today's and yesterday's, sent and received; missing until the server can keep them
+  cheers?: Cheer[]
   habits: Habit[]
   logs: HabitLogs
   // This user's own; never shown to a group
@@ -212,13 +222,18 @@ export function withPending(server: HabitStore, local: HabitStore): HabitStore {
       habits = habits.some((h) => h.id === first)
         ? habits.map((h) => (h.id === first ? mine : h))
         : [...habits, mine]
+    } else if (kind === "cheer") {
+      continue
     } else if (kind === "reflection") {
       reflections[first] = { ...reflections[first], [id]: reflectionOn(local, first, id) }
     } else {
       logs[first] = { ...logs[first], [id]: valueOn(local, first, id) }
     }
   }
-  return { ...server, habits, logs, reflections, pending: local.pending, uid: local.uid }
+  // Cheers still waiting to be sent
+  const waiting = (local.cheers ?? []).filter((c) => local.pending?.[cheerKey(c)] && !server.cheers?.some((s) => cheerKey(s) === cheerKey(c)))
+  const cheers = server.cheers && [...server.cheers, ...waiting]
+  return { ...server, habits, logs, reflections, ...(cheers ? { cheers } : {}), pending: local.pending, uid: local.uid }
 }
 
 export function applyServerHabits(server: HabitStore) {
@@ -354,6 +369,24 @@ export function asksReflection(s: HabitStore, habit: Habit, dateKey: string, nex
   )
 }
 
+// Whether a member finished their own part of a shared habit that day. `me` is this user.
+export function memberDone(s: HabitStore, habit: Habit, dateKey: string, member: string, me: string | undefined): boolean {
+  const logs = member === me ? s.logs : s.others?.[member]
+  return isDone(habitOn(habit, dateKey), logs?.[dateKey]?.[habit.id])
+}
+
+// The days of a group's month or week that count as done together: at least two of its members
+// finished the same habit. Only habits each does themselves, and a missed day takes nothing away.
+export function daysTogether(s: HabitStore, group: HabitGroup, days: string[], me: string | undefined): string[] {
+  const habits = s.habits.filter((h) => h.groupId === group.id)
+  return days.filter((day) =>
+    habits.some(
+      (habit) =>
+        !!habitOn(habit, day).each && (group.members ?? []).filter((m) => memberDone(s, habit, day, m.id, me)).length >= 2
+    )
+  )
+}
+
 // Consecutive due days done, ending today, and the first of them. Today does not break a streak
 // until it is over, so a day still in progress counts from yesterday.
 function streak(s: HabitStore, habit: Habit, today: string): { count: number; first?: string; end: string } {
@@ -476,6 +509,8 @@ export function updateHabit(id: string, change: Partial<NewHabit>, today = wibDa
   const taken = oldBits.length > 0 ? oldBits : [0]
   const { past = [], ownerId, createdOn } = old
   const next: Habit = { id, ...(ownerId ? { ownerId } : {}), ...(createdOn ? { createdOn } : {}), ...tidy({ ...old, bits: oldBits, ...change }, today, taken) }
+  // A cleared note is sent as empty; leaving it out would keep the one on the server.
+  if (old.note !== undefined && !next.note) next.note = ""
   const rules = rulesOf(old)
   const changed = JSON.stringify(rules) !== JSON.stringify(rulesOf(next))
   // A second edit on the same day replaces rules that no finished day has used.
@@ -509,6 +544,19 @@ export function setValue(dateKey: string, habitId: string, value: number) {
   const s = current
   const day = { ...s.logs[dateKey], [habitId]: Math.max(0, value) }
   commit({ ...s, logs: { ...s.logs, [dateKey]: day } }, `log:${dateKey}:${habitId}`)
+}
+
+// Ends with the habit, so removing the habit also drops what waits for it.
+export const cheerKey = (c: Cheer) => `cheer:${c.day}:${c.from}:${c.to}:${c.habitId}`
+
+export function hasCheered(s: HabitStore, cheer: Cheer): boolean {
+  return !!s.cheers?.some((c) => cheerKey(c) === cheerKey(cheer))
+}
+
+export function sendCheer(cheer: Cheer) {
+  const s = current
+  if (hasCheered(s, cheer)) return
+  commit({ ...s, cheers: [...(s.cheers ?? []), cheer] }, cheerKey(cheer))
 }
 
 export function setReflection(dateKey: string, habitId: string, text: string) {

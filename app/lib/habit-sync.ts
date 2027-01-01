@@ -2,7 +2,9 @@ import type { SupabaseClient } from "@supabase/supabase-js"
 import { getSupabase, readStoredSession } from "~/lib/supabase"
 import { t } from "~/lib/i18n"
 import {
+  addDays,
   applyServerHabits,
+  cheerKey,
   claimHabits,
   currentHabits,
   habitOn,
@@ -10,6 +12,7 @@ import {
   reflectionOn,
   settlePending,
   valueOn,
+  type Cheer,
   type Habit,
   type HabitLogs,
   type HabitReflections,
@@ -72,7 +75,14 @@ interface ReflectionRow {
   body: string
 }
 
+interface NoteRow {
+  habit_id: string
+  body: string
+  seen: boolean
+}
+
 interface Rows {
+  notes?: NoteRow[]
   habits: HabitRow[]
   logs: LogRow[]
   memberLogs?: MemberLogRow[]
@@ -97,11 +107,15 @@ function eachOn(habits: Habit[]) {
   }
 }
 
-export function fromRows({ habits, logs, memberLogs = [], reflections = [], groups = [], members = [] }: Rows, uid = ""): HabitStore {
+export function fromRows({ habits, logs, notes = [], memberLogs = [], reflections = [], groups = [], members = [] }: Rows, uid = ""): HabitStore {
   const out: HabitStore = { habits: [], logs: {}, reflections: {}, groups: [], others: {} }
   for (const h of habits) {
-    // Only for the member who wrote it
-    const { note, noteSeen, ...details } = h.details
+    // Only for the member who wrote it. The database keeps it apart (migration 15); until that has
+    // run it still comes with the habit.
+    const { note: inDetails, noteSeen: seenInDetails, ...details } = h.details
+    const row = notes.find((n) => n.habit_id === h.id)
+    const note = row ? row.body : inDetails
+    const noteSeen = row ? row.seen : seenInDetails
     out.habits.push({
       id: h.id,
       name: h.name,
@@ -195,9 +209,11 @@ async function syncOnce(): Promise<void> {
   if (!uid) return
   claimHabits(uid)
   await sendPending(supabase, uid)
-  const [server, reflections] = await Promise.all([load(supabase, uid), syncReflections(supabase, uid)])
+  const [server, reflections, cheers] = await Promise.all([load(supabase, uid), syncReflections(supabase, uid), syncCheers(supabase)])
   // Signed out or switched account while loading
-  if (readStoredSession()?.user.id === uid) applyServerHabits({ ...server, reflections: reflections ?? currentHabits().reflections })
+  if (readStoredSession()?.user.id === uid) {
+    applyServerHabits({ ...server, reflections: reflections ?? currentHabits().reflections, ...(cheers ? { cheers } : {}) })
+  }
 }
 
 const timeout = () => AbortSignal.timeout(REQUEST_TIMEOUT_MS)
@@ -215,9 +231,15 @@ async function allRows<Row>(
   }
 }
 
+// The others' days that the screens count: this month's, and this week's even where it began last month.
+export function friendsFrom(today: string): string {
+  const [month, week] = [`${today.slice(0, 7)}-01`, addDays(today, -6)]
+  return month < week ? month : week
+}
+
 async function load(supabase: SupabaseClient, uid: string): Promise<HabitStore> {
   const memberLogs = () => supabase.from("habit_member_logs").select("habit_id, user_id, day, value")
-  const [habits, logs, mine, others, groups, members] = await Promise.all([
+  const [habits, logs, mine, others, groups, members, notes] = await Promise.all([
     allRows<HabitRow>((from, to) =>
       supabase
         .from("habits")
@@ -242,7 +264,8 @@ async function load(supabase: SupabaseClient, uid: string): Promise<HabitStore> 
     allRows<MemberLogRow>((from, to) =>
       memberLogs()
         .neq("user_id", uid)
-        .gte("day", wibDateKey())
+        .gte("day", friendsFrom(wibDateKey()))
+        .order("day")
         .order("user_id")
         .order("habit_id")
         .range(from, to)
@@ -264,8 +287,19 @@ async function load(supabase: SupabaseClient, uid: string): Promise<HabitStore> 
         .range(from, to)
         .abortSignal(timeout())
     ),
+    allRows<NoteRow>((from, to) =>
+      supabase.from("habit_notes").select("habit_id, body, seen").order("habit_id").range(from, to).abortSignal(timeout())
+    ).catch((error) => {
+      if (isMissing(error)) return []
+      throw error
+    }),
   ])
-  return fromRows({ habits, logs, memberLogs: [...mine, ...others], groups, members }, uid)
+  return fromRows({ habits, logs, memberLogs: [...mine, ...others], groups, members, notes }, uid)
+}
+
+// The table is not there yet: its migration has not run.
+function isMissing(error: { code?: string }): boolean {
+  return error.code === "PGRST205" || error.code === "42P01"
 }
 
 // Apart from the rest, so habits keep syncing where the table does not exist yet (migration 13). What
@@ -297,6 +331,39 @@ async function syncReflections(supabase: SupabaseClient, uid: string): Promise<H
   }
 }
 
+// Apart from the rest too (migration 17). Undefined: there is nowhere to keep cheers, so the app
+// offers none.
+async function syncCheers(supabase: SupabaseClient): Promise<Cheer[] | undefined> {
+  try {
+    const s = currentHabits()
+    const pending = Object.entries(s.pending ?? {}).filter(([key]) => key.startsWith("cheer:"))
+    await sendRows(
+      pending,
+      (key) => {
+        const c = s.cheers?.find((cheer) => cheerKey(cheer) === key)
+        return c && { habit_id: c.habitId, day: c.day, from_user: c.from, to_user: c.to }
+      },
+      (rows) =>
+        supabase.from("habit_cheers").upsert(rows, { onConflict: "habit_id,day,from_user,to_user", ignoreDuplicates: true }).abortSignal(timeout())
+    )
+    const rows = await allRows<{ habit_id: string; day: string; from_user: string; to_user: string }>((from, to) =>
+      supabase
+        .from("habit_cheers")
+        .select("habit_id, day, from_user, to_user")
+        .gte("day", addDays(wibDateKey(), -1))
+        .order("day")
+        .order("habit_id")
+        .order("from_user")
+        .order("to_user")
+        .range(from, to)
+        .abortSignal(timeout())
+    )
+    return rows.map((r) => ({ habitId: r.habit_id, day: r.day, from: r.from_user, to: r.to_user }))
+  } catch {
+    return undefined
+  }
+}
+
 // `myName` is how the other members see this user.
 export async function createGroup(name: string, myName: string): Promise<string> {
   const supabase = await getSupabase()
@@ -316,7 +383,9 @@ export async function joinGroup(code: string, myName: string): Promise<string> {
   const supabase = await getSupabase()
   const { data, error } = await supabase.rpc("join_habit_group", { code: code.trim().toUpperCase() })
   if (error) throw error
-  await saveMemberName(myName)
+  // Without a name the group page asks for one.
+  if (myName.trim()) await saveMemberName(myName)
+  else await syncHabits()
   return data as string
 }
 
@@ -326,6 +395,22 @@ export async function saveMemberName(name: string): Promise<void> {
   if (error) throw error
   await syncHabits()
 }
+
+// Sends what is waiting first, so today's ticks are part of what the others keep.
+async function changeGroup(fn: string, args: Record<string, string>): Promise<void> {
+  await syncHabits()
+  const supabase = await getSupabase()
+  const { error } = await supabase.rpc(fn, args)
+  if (error) throw error
+  await syncHabits()
+}
+
+export const leaveGroup = (groupId: string) => changeGroup("leave_habit_group", { gid: groupId })
+export const removeMember = (groupId: string, userId: string) => changeGroup("remove_habit_group_member", { gid: groupId, member: userId })
+export const newInviteCode = (groupId: string) => changeGroup("new_invite_code", { gid: groupId })
+
+// The name this user shows in one group.
+export const saveGroupName = (groupId: string, name: string) => changeGroup("set_habit_group_name", { gid: groupId, new_name: name.trim() })
 
 async function sendPending(supabase: SupabaseClient, uid: string): Promise<void> {
   const s = currentHabits()
