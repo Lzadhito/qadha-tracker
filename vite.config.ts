@@ -53,5 +53,15 @@ export default defineConfig({
         navigateFallbackDenylist: [/^\/sw\.js$/, /^\/workbox-[^/]+\.js$/, /^\/manifest\.webmanifest$/, /^\/push-test/],
       },
     }),
+    {
+      // The test page installs as its own app, so it must not carry the app's manifest too.
+      name: "push-test-manifest",
+      enforce: "post",
+      transformIndexHtml: {
+        order: "post",
+        handler: (html, page) =>
+          page.filename.endsWith("push-test.html") ? html.replace('<link rel="manifest" href="/manifest.webmanifest">', "") : html,
+      },
+    },
   ],
 })
