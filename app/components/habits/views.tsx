@@ -52,10 +52,11 @@ export function stepFor(target: number): number {
   return target >= 100 ? 10 : target >= 20 ? 5 : 1
 }
 
-export function CountCard(props: HabitDay & { tint: Tint; wide?: boolean; onOpen?: () => void; class?: string }) {
+export function CountCard(props: HabitDay & { tint: Tint; wide?: boolean; onOpen?: () => void; class?: string; note?: JSX.Element }) {
   return (
     <div class={cn("px-3.5 pt-3 pb-4", props.class)} style={{ background: props.tint.fill }}>
       <HabitName name={props.habit.name} onOpen={props.onOpen} class="text-base" />
+      {props.note}
       <div class={props.wide ? "mt-0.5 flex items-center justify-between gap-3" : "mt-0.5 space-y-1.5"}>
         <CountLine habit={props.habit} value={props.value} />
         <Stepper
@@ -75,7 +76,7 @@ function sunFor(index: number, count: number) {
   return PRAYERS[count <= 5 ? Math.round((index * 4) / Math.max(1, count - 1)) - (count === 2 && index === 1 ? 1 : 0) : index % 5]
 }
 
-export function ItemTiles(props: HabitDay & { onOpen?: () => void }) {
+export function ItemTiles(props: HabitDay & { onOpen?: () => void; note?: JSX.Element }) {
   const items = () => props.habit.items ?? []
   const amount = () => amountOf(props.habit, props.value)
   const columns = () => (items().length <= 5 ? items().length : items().length <= 8 ? 4 : 5)
@@ -86,6 +87,7 @@ export function ItemTiles(props: HabitDay & { onOpen?: () => void }) {
         <HabitName name={props.habit.name} onOpen={props.onOpen} />
         <p class="shrink-0 font-bold">{t("habits.outOf", amount())}</p>
       </div>
+      {props.note}
       <div class="mt-2 grid gap-1" style={{ "grid-template-columns": `repeat(${columns()}, minmax(0, 1fr))` }}>
         <For each={items()}>
           {(item, index) => {

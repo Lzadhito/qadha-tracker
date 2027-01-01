@@ -163,6 +163,38 @@ export function Avatar(props: { person: Pick<Person, "label" | "color">; size?: 
   )
 }
 
+// The others in a shared habit, on the daily list: a tick on whoever is done, nothing on the rest.
+export function FriendsDone(props: { people: Person[]; done: string[] }) {
+  const done = () => props.people.filter((p) => props.done.includes(p.id))
+  const line = () => {
+    const [first, second] = done()
+    if (!first) return ""
+    if (done().length === 1) return t("habits.friendDone", { name: first.label })
+    return done().length === 2
+      ? t("habits.friendsTwoDone", { name: first.label, other: second!.label })
+      : t("habits.friendsManyDone", { count: done().length })
+  }
+  return (
+    <div class="flex items-center gap-2 py-1">
+      <span class="flex gap-1">
+        <For each={props.people}>
+          {(person) => (
+            <span class="relative">
+              <Avatar person={person} size={28} />
+              <Show when={props.done.includes(person.id)}>
+                <span class="absolute -right-1 -bottom-0.5 grid size-3.5 place-items-center rounded-full bg-primary text-white ring-2 ring-white">
+                  <Check class="size-2.5" stroke-width={4} aria-hidden="true" />
+                </span>
+              </Show>
+            </span>
+          )}
+        </For>
+      </span>
+      <span class="min-w-0 truncate text-sm">{line()}</span>
+    </div>
+  )
+}
+
 export function MemberBar(props: { person: Person; done: number; of: number }) {
   return (
     <li class="flex h-[42px] items-center gap-2.5 text-[15px]">

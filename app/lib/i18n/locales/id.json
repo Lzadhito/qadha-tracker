@@ -507,7 +507,11 @@
     "codeChanged": "Kode undangan sudah diganti.",
     "shareLink": "Bagikan link undangan",
     "inviteByCode": "Atau mereka buka Habit, ketuk Habit bersama, lalu masukkan kode ini.",
-    "inviteSees": "Siapa pun yang punya link bisa melihat nama grup, namamu, dan nama habit di dalamnya."
+    "inviteSees": "Siapa pun yang punya link bisa melihat nama grup, namamu, dan nama habit di dalamnya.",
+    "friendDone": "{{name}} sudah beres",
+    "friendsTwoDone": "{{name}} dan {{other}} sudah beres",
+    "friendsManyDone": "{{count}} teman sudah beres",
+    "daysTogether": "hari bareng di bulan {{month}}"
   },
   "install": {
     "title": "Install Istiqamah",

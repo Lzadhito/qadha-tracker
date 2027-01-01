@@ -593,3 +593,24 @@ test("leaves a group, keeping your own habits", async ({ app, page, supabase }) 
   await expect(box(page, "My reading")).toBeVisible()
   await expect(box(page, "Her reading")).toHaveCount(0)
 })
+
+test("shows who is done on the daily list, and the days done together", async ({ app, page, supabase }) => {
+  supabase.tables.habit_groups.push(group)
+  supabase.tables.habit_group_members.push(
+    { group_id: "g1", user_id: "spouse", name: "Aisyah" },
+    { group_id: "g1", user_id: UID, name: "Dito" }
+  )
+  supabase.tables.habits.push(habit("m1", "Read together", { group_id: "g1", details: { each: true } }))
+  const yesterday = "2026-03-11"
+  supabase.tables.habit_member_logs.push(
+    { habit_id: "m1", user_id: "spouse", day: yesterday, value: 1 },
+    { habit_id: "m1", user_id: UID, day: yesterday, value: 1 },
+    { habit_id: "m1", user_id: "spouse", day: TODAY, value: 1 }
+  )
+  await page.goto("/habits")
+  await expect(page.getByText(app.t("habits.friendDone", { name: "Aisyah" }))).toBeVisible()
+  const month = app.lang === "id" ? "Maret" : "March"
+  await page.getByRole("link", { name: "Family" }).click()
+  await expect(page.getByText(app.t("habits.daysTogether", { count: 1, month }))).toBeVisible()
+  await box(page, "Read together").or(page.getByRole("heading", { name: "Read together" })).first().waitFor()
+})

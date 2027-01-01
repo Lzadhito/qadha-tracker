@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js"
 import { getSupabase, readStoredSession } from "~/lib/supabase"
 import { t } from "~/lib/i18n"
 import {
+  addDays,
   applyServerHabits,
   claimHabits,
   currentHabits,
@@ -226,6 +227,12 @@ async function allRows<Row>(
   }
 }
 
+// The others' days that the screens count: this month's, and this week's even where it began last month.
+export function friendsFrom(today: string): string {
+  const [month, week] = [`${today.slice(0, 7)}-01`, addDays(today, -6)]
+  return month < week ? month : week
+}
+
 async function load(supabase: SupabaseClient, uid: string): Promise<HabitStore> {
   const memberLogs = () => supabase.from("habit_member_logs").select("habit_id, user_id, day, value")
   const [habits, logs, mine, others, groups, members, notes] = await Promise.all([
@@ -253,7 +260,8 @@ async function load(supabase: SupabaseClient, uid: string): Promise<HabitStore> 
     allRows<MemberLogRow>((from, to) =>
       memberLogs()
         .neq("user_id", uid)
-        .gte("day", wibDateKey())
+        .gte("day", friendsFrom(wibDateKey()))
+        .order("day")
         .order("user_id")
         .order("habit_id")
         .range(from, to)
