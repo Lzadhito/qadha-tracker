@@ -511,7 +511,11 @@
     "friendDone": "{{name}} sudah beres",
     "friendsTwoDone": "{{name}} dan {{other}} sudah beres",
     "friendsManyDone": "{{count}} teman sudah beres",
-    "daysTogether": "hari bareng di bulan {{month}}"
+    "daysTogether": "hari bareng di bulan {{month}}",
+    "cheer": "Semangati",
+    "cheerName": "Semangati {{name}}",
+    "cheerSent": "Terkirim",
+    "cheered": "{{name}} menyemangatimu untuk {{habit}}"
   },
   "install": {
     "title": "Install Istiqamah",

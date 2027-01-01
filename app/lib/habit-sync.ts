@@ -4,6 +4,7 @@ import { t } from "~/lib/i18n"
 import {
   addDays,
   applyServerHabits,
+  cheerKey,
   claimHabits,
   currentHabits,
   habitOn,
@@ -11,6 +12,7 @@ import {
   reflectionOn,
   settlePending,
   valueOn,
+  type Cheer,
   type Habit,
   type HabitLogs,
   type HabitReflections,
@@ -207,9 +209,11 @@ async function syncOnce(): Promise<void> {
   if (!uid) return
   claimHabits(uid)
   await sendPending(supabase, uid)
-  const [server, reflections] = await Promise.all([load(supabase, uid), syncReflections(supabase, uid)])
+  const [server, reflections, cheers] = await Promise.all([load(supabase, uid), syncReflections(supabase, uid), syncCheers(supabase)])
   // Signed out or switched account while loading
-  if (readStoredSession()?.user.id === uid) applyServerHabits({ ...server, reflections: reflections ?? currentHabits().reflections })
+  if (readStoredSession()?.user.id === uid) {
+    applyServerHabits({ ...server, reflections: reflections ?? currentHabits().reflections, ...(cheers ? { cheers } : {}) })
+  }
 }
 
 const timeout = () => AbortSignal.timeout(REQUEST_TIMEOUT_MS)
@@ -322,6 +326,39 @@ async function syncReflections(supabase: SupabaseClient, uid: string): Promise<H
         .abortSignal(timeout())
     )
     return fromRows({ habits: [], logs: [], reflections: rows }).reflections
+  } catch {
+    return undefined
+  }
+}
+
+// Apart from the rest too (migration 17). Undefined: there is nowhere to keep cheers, so the app
+// offers none.
+async function syncCheers(supabase: SupabaseClient): Promise<Cheer[] | undefined> {
+  try {
+    const s = currentHabits()
+    const pending = Object.entries(s.pending ?? {}).filter(([key]) => key.startsWith("cheer:"))
+    await sendRows(
+      pending,
+      (key) => {
+        const c = s.cheers?.find((cheer) => cheerKey(cheer) === key)
+        return c && { habit_id: c.habitId, day: c.day, from_user: c.from, to_user: c.to }
+      },
+      (rows) =>
+        supabase.from("habit_cheers").upsert(rows, { onConflict: "habit_id,day,from_user,to_user", ignoreDuplicates: true }).abortSignal(timeout())
+    )
+    const rows = await allRows<{ habit_id: string; day: string; from_user: string; to_user: string }>((from, to) =>
+      supabase
+        .from("habit_cheers")
+        .select("habit_id, day, from_user, to_user")
+        .gte("day", addDays(wibDateKey(), -1))
+        .order("day")
+        .order("habit_id")
+        .order("from_user")
+        .order("to_user")
+        .range(from, to)
+        .abortSignal(timeout())
+    )
+    return rows.map((r) => ({ habitId: r.habit_id, day: r.day, from: r.from_user, to: r.to_user }))
   } catch {
     return undefined
   }

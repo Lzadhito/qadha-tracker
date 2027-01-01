@@ -195,12 +195,13 @@ export function FriendsDone(props: { people: Person[]; done: string[] }) {
   )
 }
 
-export function MemberBar(props: { person: Person; done: number; of: number }) {
+export function MemberBar(props: { person: Person; done: number; of: number; cheering?: boolean; action?: JSX.Element }) {
   return (
     <li class="flex h-[42px] items-center gap-2.5 text-[15px]">
       <Avatar person={props.person} />
       <span class="w-16 truncate font-semibold">{props.person.label}</span>
-      <span aria-hidden="true" class="h-2.5 flex-1 overflow-hidden rounded-full bg-white">
+      {/* A full bar says nothing the count does not, so it makes room for the cheer button */}
+      <span aria-hidden="true" class={cn("h-2.5 flex-1 overflow-hidden rounded-full bg-white", props.cheering && "invisible")}>
         <span
           class="block h-full rounded-full bg-primary transition-[width] duration-300"
           style={{ width: `${Math.min(100, (props.done / props.of) * 100)}%` }}
@@ -209,6 +210,7 @@ export function MemberBar(props: { person: Person; done: number; of: number }) {
       <span class="min-w-8 text-right tabular-nums">
         {props.done}/{props.of}
       </span>
+      {props.action}
     </li>
   )
 }

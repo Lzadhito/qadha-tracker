@@ -262,3 +262,24 @@ describe("an invite link", () => {
     expect(await run("SELECT user_id, name FROM habit_group_members WHERE name IS NOT NULL")).toEqual([{ user_id: FRIEND, name: "Fajar" }])
   })
 })
+
+describe("cheers", () => {
+  const cheer = (from: string, to: string, on = day(0)) =>
+    as(from, "INSERT INTO habit_cheers (habit_id, day, from_user, to_user) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING", [HABIT, on, from, to])
+  beforeEach(() => save(ME, HABIT, GROUP, { each: true }))
+
+  test("go once a day to a friend in the group, and only the two see them", async () => {
+    await cheer(ME, FRIEND)
+    await cheer(ME, FRIEND)
+    expect(await as(FRIEND, "SELECT from_user FROM habit_cheers")).toEqual([{ from_user: ME }])
+    expect(await as(ME, "SELECT to_user FROM habit_cheers")).toHaveLength(1)
+    expect(await as(STRANGER, "SELECT * FROM habit_cheers")).toEqual([])
+  })
+
+  test("cannot come from outside the group, go outside it, be old or be in another's name", async () => {
+    await expect(cheer(STRANGER, ME)).rejects.toThrow(/row-level security/)
+    await expect(cheer(ME, STRANGER)).rejects.toThrow(/row-level security/)
+    await expect(cheer(ME, FRIEND, day(3))).rejects.toThrow(/row-level security/)
+    await expect(as(FRIEND, "INSERT INTO habit_cheers (habit_id, day, from_user, to_user) VALUES ($1, $2, $3, $4)", [HABIT, day(0), ME, FRIEND])).rejects.toThrow(/row-level security/)
+  })
+})
