@@ -5,8 +5,9 @@ import { Button, buttonVariants } from "~/components/ui/button"
 import { ConfirmButton } from "~/components/ui/confirm-dialog"
 import { Field } from "~/components/ui/field"
 import { Sheet } from "~/components/ui/sheet"
+import { track } from "~/lib/analytics"
 import { formatFullDate } from "~/lib/format"
-import { createGroup, joinGroup, leaveGroup, newInviteCode, removeMember, saveMemberName } from "~/lib/habit-sync"
+import { createGroup, joinGroup, leaveGroup, newInviteCode, removeMember, saveGroupName, saveMemberName } from "~/lib/habit-sync"
 import {
   cleanDays,
   earnedNote,
@@ -23,6 +24,7 @@ import {
   type HabitStore,
 } from "~/lib/habits"
 import { t } from "~/lib/i18n"
+import { inviteLink } from "~/lib/invite"
 import { getLocalProfile } from "~/lib/local-profile"
 import { cn } from "~/lib/utils"
 import { Avatar, inputClass, type Person } from "./parts"
@@ -34,6 +36,7 @@ export function HabitSheet(props: {
   today: string
   me?: string
   onReflect: (habit: Habit) => void
+  onInvite: (group: HabitGroup) => void
   onClose: () => void
 }) {
   return (
@@ -47,7 +50,14 @@ export function HabitSheet(props: {
                 : t("habits.streak", { count: streakOf(props.store, habit(), props.today) })}
             </p>
             <Show when={props.store.groups?.find((g) => g.id === habit().groupId)}>
-              {(group) => <p class="text-[15px]">{t("habits.sharedBy", { group: group().name })}</p>}
+              {(group) => (
+                <div class="flex items-center justify-between gap-3">
+                  <p class="min-w-0 text-[15px] break-words">{t("habits.sharedBy", { group: group().name })}</p>
+                  <Button variant="secondary" onClick={() => props.onInvite(group())}>
+                    {t("habits.invite")}
+                  </Button>
+                </div>
+              )}
             </Show>
             <Show when={reflectionsOf(props.store, habit().id).length > 0}>
               <section>
@@ -262,13 +272,15 @@ export function InviteSheet(props: { group: HabitGroup | undefined; onClose: () 
   )
 
   const share = async (group: HabitGroup) => {
-    const text = t("habits.shareText", { group: group.name, code: group.inviteCode })
+    const url = inviteLink(group.inviteCode)
+    const text = t("habits.shareText", { group: group.name, url })
+    track("invite_sent")
     if (navigator.share) {
       // Rejects when the user closes the share menu
       await navigator.share({ text }).catch(() => {})
       return
     }
-    await navigator.clipboard.writeText(group.inviteCode)
+    await navigator.clipboard.writeText(url)
     toast(t("habits.copied"))
   }
 
@@ -278,8 +290,10 @@ export function InviteSheet(props: { group: HabitGroup | undefined; onClose: () 
         {(group) => (
           <>
             <p class="text-[15px]">{t("habits.inviteHint")}</p>
+            <p class="text-sm text-muted-foreground">{t("habits.inviteSees")}</p>
+            <Button onClick={() => void share(group())}>{t("habits.shareLink")}</Button>
+            <p class="text-sm">{t("habits.inviteByCode")}</p>
             <p class="rounded-xl bg-muted py-4 text-center text-3xl font-bold tracking-[0.2em]">{group().inviteCode}</p>
-            <Button onClick={() => void share(group())}>{t("habits.shareCode")}</Button>
           </>
         )}
       </Show>
@@ -321,6 +335,29 @@ export function MembersSheet(props: {
           )}
         </For>
       </ul>
+      <Show when={props.group.members?.find((m) => m.id === props.me)?.name} keyed>
+        {(current) => {
+          const [name, setName] = createSignal(current)
+          return (
+            <form
+              class="flex items-end gap-2"
+              onSubmit={(event) => {
+                event.preventDefault()
+                void run(() => saveGroupName(props.group.id, name()))
+              }}
+            >
+              <div class="min-w-0 flex-1">
+                <Field label={t("habits.myName")}>
+                  {(id) => <input id={id} class={inputClass} maxlength="40" value={name()} onInput={(e) => setName(e.currentTarget.value)} />}
+                </Field>
+              </div>
+              <Button type="submit" variant="secondary" class="mb-1.5" disabled={busy() || !name().trim() || name().trim() === current}>
+                {t("habits.saveName")}
+              </Button>
+            </form>
+          )
+        }}
+      </Show>
       <Show when={props.group.createdByMe}>
         <div class="space-y-1.5">
           <Button

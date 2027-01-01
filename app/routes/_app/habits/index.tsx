@@ -5,7 +5,7 @@ import { Sunrise } from "~/components/habits/art"
 import { HabitCalendar } from "~/components/habits/calendar"
 import { Avatar, focusRing, peopleOf, tintAt, TINTS } from "~/components/habits/parts"
 import { NoteCards } from "~/components/habits/notes"
-import { HabitSheet, ReflectSheet, TogetherSheet } from "~/components/habits/sheets"
+import { HabitSheet, InviteSheet, ReflectSheet, TogetherSheet } from "~/components/habits/sheets"
 import { CheckRow, ChoreRow, CountCard, HabitName, ItemTiles } from "~/components/habits/views"
 import { QadhaRow } from "~/components/qadha/QadhaRow"
 import { Button, buttonVariants } from "~/components/ui/button"
@@ -114,6 +114,7 @@ export default function Habits() {
   const [openId, setOpenId] = createSignal<string | undefined>()
   const [reflectId, setReflectId] = createSignal<string | undefined>()
   const [together, setTogether] = createSignal(false)
+  const [invitingId, setInvitingId] = createSignal<string | undefined>()
   const me = readStoredSession()?.user.id
   onSettled(() => {
     const refresh = () => setToday(wibDateKey())
@@ -300,8 +301,13 @@ export default function Habits() {
           setOpenId(undefined)
           setReflectId(habit.id)
         }}
+        onInvite={(group) => {
+          setOpenId(undefined)
+          setInvitingId(group.id)
+        }}
         onClose={() => setOpenId(undefined)}
       />
+      <InviteSheet group={store().groups?.find((g) => g.id === invitingId())} onClose={() => setInvitingId(undefined)} />
       <ReflectSheet
         habit={store().habits.find((h) => h.id === reflectId())}
         store={store()}

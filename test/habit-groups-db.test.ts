@@ -237,3 +237,28 @@ test("a member can tick today's shared mark over the owner's", async () => {
   await as(FRIEND, "INSERT INTO habit_logs (habit_id, user_id, day, value) VALUES ($1, $2, $3, 0) ON CONFLICT (habit_id, day) DO UPDATE SET user_id = excluded.user_id, value = excluded.value", [ONCE, FRIEND, day(0)])
   expect(await run("SELECT user_id, value FROM habit_logs")).toEqual([{ user_id: FRIEND, value: 0 }])
 })
+
+describe("an invite link", () => {
+  const preview = async (code: string) => {
+    await db.exec("SET ROLE anon")
+    try {
+      return (await run("SELECT habit_invite_preview($1) AS p", [code]))[0].p
+    } finally {
+      await db.exec("RESET ROLE")
+    }
+  }
+
+  test("shows the group and its shared habits to whoever has the code, and nothing more", async () => {
+    await as(ME, "SELECT set_habit_member_name('Rani')")
+    await save(ME, HABIT, GROUP, { note: "private", items: ["a"] })
+    await save(ME, ONCE, null)
+    expect(await preview("abcd1234")).toEqual({ name: "Rumah", inviter: "Rani", count: 2, habits: [{ name: "Quran", kind: "check", target: null, unit: null }] })
+    expect(await preview("WRONG")).toBeNull()
+  })
+
+  test("a name can be changed in one group, by its owner", async () => {
+    await as(FRIEND, "SELECT set_habit_group_name($1, 'Fajar')", [GROUP])
+    await as(STRANGER, "SELECT set_habit_group_name($1, 'X')", [GROUP])
+    expect(await run("SELECT user_id, name FROM habit_group_members WHERE name IS NOT NULL")).toEqual([{ user_id: FRIEND, name: "Fajar" }])
+  })
+})
