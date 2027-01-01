@@ -1,9 +1,9 @@
 import { createSignal, For, Match, onSettled, Show, Switch } from "solid-js"
 import { useNavigate, useParams } from "@solidjs/router"
-import { Plus } from "@lucide/solid"
+import { Plus, Users } from "@lucide/solid"
 import { HabitArt } from "~/components/habits/art"
 import { Avatar, BackButton, MemberBar, peopleOf, tintAt, TickButton, type Person, type Tint } from "~/components/habits/parts"
-import { InviteSheet, NameForm, ReflectSheet } from "~/components/habits/sheets"
+import { InviteSheet, MembersSheet, NameForm, ReflectSheet } from "~/components/habits/sheets"
 import { CheckRow, CountCard, HabitName, ItemTiles } from "~/components/habits/views"
 import { NotFound } from "~/components/screens"
 import { Button } from "~/components/ui/button"
@@ -97,6 +97,7 @@ function Group(props: { group: HabitGroup }) {
   const [today, setToday] = createSignal(wibDateKey())
   const [reflectId, setReflectId] = createSignal<string | undefined>()
   const [inviting, setInviting] = createSignal(false)
+  const [managing, setManaging] = createSignal(false)
   const me = readStoredSession()?.user.id
   onSettled(() => {
     const refresh = () => setToday(wibDateKey())
@@ -127,10 +128,15 @@ function Group(props: { group: HabitGroup }) {
       <div class="space-y-2.5 px-5 pt-3.5">
         <div class="mb-3.5 flex items-center justify-between gap-3">
           <h1 class="min-w-0 text-[22px] font-bold break-words">{props.group.name}</h1>
-          <Button variant="secondary" onClick={() => setInviting(true)}>
-            <Plus stroke-width={2.8} />
-            {t("habits.invite")}
-          </Button>
+          <div class="flex shrink-0 gap-2">
+            <Button variant="outline" aria-label={t("habits.members")} onClick={() => setManaging(true)}>
+              <Users />
+            </Button>
+            <Button variant="secondary" onClick={() => setInviting(true)}>
+              <Plus stroke-width={2.8} />
+              {t("habits.invite")}
+            </Button>
+          </div>
         </div>
         <Show when={unnamed()}>
           <NameForm />
@@ -177,6 +183,14 @@ function Group(props: { group: HabitGroup }) {
         onClose={() => setReflectId(undefined)}
       />
       <InviteSheet group={inviting() ? props.group : undefined} onClose={() => setInviting(false)} />
+      <MembersSheet
+        group={props.group}
+        people={people()}
+        me={me}
+        open={managing()}
+        onClose={() => setManaging(false)}
+        onLeft={() => navigate("/habits", { replace: true })}
+      />
     </div>
   )
 }

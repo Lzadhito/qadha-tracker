@@ -476,6 +476,8 @@ export function updateHabit(id: string, change: Partial<NewHabit>, today = wibDa
   const taken = oldBits.length > 0 ? oldBits : [0]
   const { past = [], ownerId, createdOn } = old
   const next: Habit = { id, ...(ownerId ? { ownerId } : {}), ...(createdOn ? { createdOn } : {}), ...tidy({ ...old, bits: oldBits, ...change }, today, taken) }
+  // A cleared note is sent as empty; leaving it out would keep the one on the server.
+  if (old.note !== undefined && !next.note) next.note = ""
   const rules = rulesOf(old)
   const changed = JSON.stringify(rules) !== JSON.stringify(rulesOf(next))
   // A second edit on the same day replaces rules that no finished day has used.

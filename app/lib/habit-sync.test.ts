@@ -92,3 +92,12 @@ describe("the note to yourself", () => {
     expect(theirs).not.toHaveProperty("noteSeen")
   })
 })
+
+describe("the note kept in its own table", () => {
+  const row = { id: "h1", name: "Baca", kind: "check" as const, target: null, since: null, weekdays: [], user_id: "me", group_id: null, details: { note: "old" } }
+
+  it("wins over what came with the habit, and empty means cleared", () => {
+    expect(fromRows({ habits: [row], logs: [], notes: [{ habit_id: "h1", body: "new", seen: true }] }, "me").habits[0]).toMatchObject({ note: "new", noteSeen: true })
+    expect(fromRows({ habits: [row], logs: [], notes: [{ habit_id: "h1", body: "", seen: false }] }, "me").habits[0]).not.toHaveProperty("note")
+  })
+})
