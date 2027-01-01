@@ -46,9 +46,9 @@ export default defineConfig({
       workbox: {
         globPatterns: ["**/*.{html,js,css,woff2,svg,png,ico}"],
         // Only link previews on other sites ask for this one.
-        globIgnores: ["og.png", "**/posthog-*.js"],
+        globIgnores: ["og.png", "**/posthog-*.js", "push-*"],
         // Real files must not be answered with the SPA shell when navigated to directly.
-        navigateFallbackDenylist: [/^\/sw\.js$/, /^\/workbox-[^/]+\.js$/, /^\/manifest\.webmanifest$/],
+        navigateFallbackDenylist: [/^\/sw\.js$/, /^\/workbox-[^/]+\.js$/, /^\/manifest\.webmanifest$/, /^\/push-test/],
       },
     }),
   ],
