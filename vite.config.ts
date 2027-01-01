@@ -9,6 +9,8 @@ export default defineConfig({
     outDir: "build/client",
     emptyOutDir: true,
     rollupOptions: {
+      // The second page is temporary: see push-test.html
+      input: ["index.html", "push-test.html"],
       output: {
         // Analytics is lazy-loaded, so its chunk gets a recognizable name and stays out of the precache.
         chunkFileNames: (chunk) =>

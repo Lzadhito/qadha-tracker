@@ -21,7 +21,8 @@
     <button id="send">Kirim notifikasi percobaan</button>
     <p id="status" role="status"></p>
     <script>
-      const SENDER = "https://mpisiqsvlxicfmwvffop.supabase.co/functions/v1/send-reminders"
+      // Filled in by the build, like the app's own Supabase address
+      const SENDER = "%VITE_SUPABASE_URL%/functions/v1/send-reminders"
       const status = document.getElementById("status")
       const say = (text) => (status.textContent = text)
 
