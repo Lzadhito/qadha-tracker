@@ -3,7 +3,7 @@ import { ChevronRight, Plus, SlidersHorizontal, Users } from "@lucide/solid"
 import { toast } from "solid-sonner"
 import { Sunrise } from "~/components/habits/art"
 import { HabitCalendar } from "~/components/habits/calendar"
-import { Avatar, focusRing, peopleOf, tintAt, TINTS } from "~/components/habits/parts"
+import { Avatar, focusRing, FriendsDone, peopleOf, tintAt, TINTS } from "~/components/habits/parts"
 import { NoteCards } from "~/components/habits/notes"
 import { HabitSheet, InviteSheet, ReflectSheet, TogetherSheet } from "~/components/habits/sheets"
 import { CheckRow, ChoreRow, CountCard, HabitName, ItemTiles } from "~/components/habits/views"
@@ -18,6 +18,7 @@ import {
   isDone,
   isDue,
   linkOf,
+  memberDone,
   restartQuit,
   setValue,
   updateHabit,
@@ -136,6 +137,21 @@ export default function Habits() {
     if (asks) setReflectId(habit.id)
   }
   const open = (habit: Habit) => setOpenId(habit.id)
+  // The others in a habit that each does themselves
+  const friends = (habit: Habit) => (
+    <Show when={habit.each && peopleOf(store().groups?.find((g) => g.id === habit.groupId), me).filter((p) => p.id !== me)}>
+      {(people) => (
+        <Show when={people().length > 0}>
+          <FriendsDone
+            people={people()}
+            done={people()
+              .filter((p) => memberDone(store(), habit, today(), p.id, me))
+              .map((p) => p.id)}
+          />
+        </Show>
+      )}
+    </Show>
+  )
 
   const quits = () => store().habits.filter((h) => h.kind === "quit")
   const due = () => store().habits.filter((h) => h.kind !== "quit" && h.kind !== "tasks" && (countsOn(store(), h, today()) || h.paidOff))
@@ -162,7 +178,9 @@ export default function Habits() {
         </Show>
 
         <For each={lists()}>
-          {(habit) => <ItemTiles habit={habit} value={value(habit)} onChange={change(habit)} onOpen={() => open(habit)} />}
+          {(habit) => (
+            <ItemTiles habit={habit} value={value(habit)} onChange={change(habit)} onOpen={() => open(habit)} note={friends(habit)} />
+          )}
         </For>
 
         <Show when={counts().length > 0}>
@@ -174,6 +192,7 @@ export default function Habits() {
                   value={value(habit)}
                   onChange={change(habit)}
                   onOpen={() => open(habit)}
+                  note={friends(habit)}
                   tint={tintAt(index())}
                   wide={isWide(index())}
                   class={
@@ -196,7 +215,9 @@ export default function Habits() {
                 <div class={ROW_CARD}>
                   <Show
                     when={linkOf(habit) === "qadha"}
-                    fallback={<CheckRow habit={habit} value={value(habit)} onChange={change(habit)} onOpen={() => open(habit)} />}
+                    fallback={
+                      <CheckRow habit={habit} value={value(habit)} onChange={change(habit)} onOpen={() => open(habit)} note={friends(habit)} />
+                    }
                   >
                     <QadhaRow habit={habit} value={value(habit)} onOpen={() => open(habit)} />
                   </Show>
@@ -226,6 +247,7 @@ export default function Habits() {
               >
                 <ChoreRow habit={habit} value={value(habit)} onChange={change(habit)} today={today()} />
               </Show>
+              {friends(habit)}
             </section>
           )}
         </For>

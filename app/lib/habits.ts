@@ -354,6 +354,24 @@ export function asksReflection(s: HabitStore, habit: Habit, dateKey: string, nex
   )
 }
 
+// Whether a member finished their own part of a shared habit that day. `me` is this user.
+export function memberDone(s: HabitStore, habit: Habit, dateKey: string, member: string, me: string | undefined): boolean {
+  const logs = member === me ? s.logs : s.others?.[member]
+  return isDone(habitOn(habit, dateKey), logs?.[dateKey]?.[habit.id])
+}
+
+// The days of a group's month or week that count as done together: at least two of its members
+// finished the same habit. Only habits each does themselves, and a missed day takes nothing away.
+export function daysTogether(s: HabitStore, group: HabitGroup, days: string[], me: string | undefined): string[] {
+  const habits = s.habits.filter((h) => h.groupId === group.id)
+  return days.filter((day) =>
+    habits.some(
+      (habit) =>
+        !!habitOn(habit, day).each && (group.members ?? []).filter((m) => memberDone(s, habit, day, m.id, me)).length >= 2
+    )
+  )
+}
+
 // Consecutive due days done, ending today, and the first of them. Today does not break a streak
 // until it is over, so a day still in progress counts from yesterday.
 function streak(s: HabitStore, habit: Habit, today: string): { count: number; first?: string; end: string } {

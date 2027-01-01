@@ -509,7 +509,12 @@
     "codeChanged": "The invite code is new.",
     "shareLink": "Share invite link",
     "inviteByCode": "Or they can open Habits, tap Shared habits, and enter this code.",
-    "inviteSees": "Anyone with the link sees the group's name, your name and the names of its habits."
+    "inviteSees": "Anyone with the link sees the group's name, your name and the names of its habits.",
+    "friendDone": "{{name}} is done",
+    "friendsTwoDone": "{{name}} and {{other}} are done",
+    "friendsManyDone": "{{count}} friends are done",
+    "daysTogether_one": "day together in {{month}}",
+    "daysTogether_other": "days together in {{month}}"
   },
   "install": {
     "title": "Install Istiqamah",
