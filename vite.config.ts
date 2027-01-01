@@ -9,6 +9,8 @@ export default defineConfig({
     outDir: "build/client",
     emptyOutDir: true,
     rollupOptions: {
+      // The second page is temporary: see push-test.html
+      input: ["index.html", "push-test.html"],
       output: {
         // Analytics is lazy-loaded, so its chunk gets a recognizable name and stays out of the precache.
         chunkFileNames: (chunk) =>
@@ -46,10 +48,20 @@ export default defineConfig({
       workbox: {
         globPatterns: ["**/*.{html,js,css,woff2,svg,png,ico}"],
         // Only link previews on other sites ask for this one.
-        globIgnores: ["og.png", "**/posthog-*.js"],
+        globIgnores: ["og.png", "**/posthog-*.js", "push-*"],
         // Real files must not be answered with the SPA shell when navigated to directly.
-        navigateFallbackDenylist: [/^\/sw\.js$/, /^\/workbox-[^/]+\.js$/, /^\/manifest\.webmanifest$/],
+        navigateFallbackDenylist: [/^\/sw\.js$/, /^\/workbox-[^/]+\.js$/, /^\/manifest\.webmanifest$/, /^\/push-test/],
       },
     }),
+    {
+      // The test page installs as its own app, so it must not carry the app's manifest too.
+      name: "push-test-manifest",
+      enforce: "post",
+      transformIndexHtml: {
+        order: "post",
+        handler: (html, page) =>
+          page.filename.endsWith("push-test.html") ? html.replace('<link rel="manifest" href="/manifest.webmanifest">', "") : html,
+      },
+    },
   ],
 })

@@ -1,0 +1,64 @@
+<!doctype html>
+<!-- A temporary page to prove notifications reach a real phone before the app has screens for them. -->
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Tes Notifikasi Istiqamah</title>
+    <link rel="manifest" href="/push-test.webmanifest" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <style>
+      body { font: 17px/1.5 system-ui, sans-serif; max-width: 28rem; margin: 0 auto; padding: 2rem 1.25rem; color: #14301f; }
+      button { font: inherit; font-weight: 600; width: 100%; padding: 0.75rem; border: 0; border-radius: 999px; background: #17603a; color: #fff; }
+      #status { white-space: pre-wrap; }
+    </style>
+  </head>
+  <body>
+    <h1>Tes notifikasi</h1>
+    <p>Di iPhone: ketuk Bagikan, lalu "Tambahkan ke Layar Utama", dan buka dari ikonnya.</p>
+    <p>Ketuk tombol, izinkan notifikasi, lalu tutup halaman ini dan kunci HP. Notifikasi datang 15 detik kemudian.</p>
+    <button id="send">Kirim notifikasi percobaan</button>
+    <p id="status" role="status"></p>
+    <script>
+      // Filled in by the build, like the app's own Supabase address
+      const SENDER = "%VITE_SUPABASE_URL%/functions/v1/send-reminders"
+      const status = document.getElementById("status")
+      const say = (text) => (status.textContent = text)
+
+      const keyBytes = (key) => Uint8Array.from(atob(key.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0))
+
+      async function worker() {
+        const registration = await navigator.serviceWorker.register("/push-test-sw.js", { scope: "/push-test/" })
+        const pending = registration.installing || registration.waiting
+        if (!registration.active && pending) {
+          await new Promise((resolve) => pending.addEventListener("statechange", () => pending.state === "activated" && resolve()))
+        }
+        return registration
+      }
+
+      // Fetched up front: iPhone only asks for permission straight after a tap.
+      const publicKey = fetch(SENDER).then((r) => r.json()).then((body) => body.publicKey).catch(() => "")
+
+      document.getElementById("send").addEventListener("click", async () => {
+        try {
+          if (!("PushManager" in window)) return say("Browser ini belum mendukung notifikasi. Di iPhone, buka dari ikon di Layar Utama (iOS 16.4 ke atas).")
+          if ((await Notification.requestPermission()) !== "granted") return say("Izin notifikasi ditolak. Nyalakan lagi di pengaturan HP.")
+          say("Menyiapkan...")
+          const key = await publicKey
+          if (!key) return say("Server belum siap: fungsi send-reminders belum dipasang atau kuncinya belum diisi.")
+          const registration = await worker()
+          const subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(key) })
+          const response = await fetch(SENDER, {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ test: subscription.toJSON(), delay: 15 }),
+          })
+          say(response.ok ? "Terkirim. Tutup halaman ini dan kunci HP." : `Gagal (${response.status}). ${await response.text()}`)
+        } catch (error) {
+          say(`Gagal: ${error.message}`)
+        }
+      })
+    </script>
+  </body>
+</html>
